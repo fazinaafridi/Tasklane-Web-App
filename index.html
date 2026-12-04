@@ -215,6 +215,7 @@ let tt;
 const isErr = m => /could not|couldn.t|failed|error|only the|blocked|cannot|can't|must|not on|already|invalid|wrong|permission|violates|circular|turned off|expired|no rows|over 8 mb|linked to the first|^(enter|pick|select|choose|add a|paste)/i.test(m);
 const toast = m => {
   m = String(m); if (/duplicate key/i.test(m)) m = "That name already exists. Please choose a unique one.";
+  if (/row-level security/i.test(m)) m = "Your session may have expired, or you do not have permission for this. Refresh the page and sign in again. If it keeps happening, ask the owner.";
   if (isErr(m)) { $("#popupMsg").textContent = m; $("#popup").classList.remove("hide"); $("#popupOk").focus(); return; }   // errors: pop-up in the middle
   const t = $("#toast"); t.textContent = m; t.classList.remove("hide"); clearTimeout(tt); tt = setTimeout(() => t.classList.add("hide"), 3500);
 };
@@ -330,7 +331,7 @@ async function authAction(kind) {
 }
 sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") { $("#resetBox").classList.remove("hide"); return; }
-  if (!session) { S.me = null; sb.removeAllChannels(); return showAuth(); }
+  if (!session) { const was = !!S.me; S.me = null; sb.removeAllChannels(); showAuth(); if (was && !S.leaving) toast("Your session has expired. Please sign in again."); return; }
   if (S.me && S.me.id === session.user.id) return;   // ignore token refreshes and repeat events
   S.me = session.user;
   // Do not call Supabase inside this callback (it deadlocks on page refresh). Defer it.
@@ -1039,7 +1040,7 @@ document.addEventListener("click", async e => {
     $("#newPassword").value = ""; $("#confirmPassword").value = "";
     $("#resetBox").classList.remove("hide"); return;
   }
-  if (g("#out")) { closeP(); return sb.auth.signOut(); }
+  if (g("#out")) { S.leaving = true; closeP(); return sb.auth.signOut(); }
   if ((x = g("[data-done]"))) { e.stopPropagation(); const t = S.tasks.find(a => a.id === x.dataset.done); return toggleDone(t).then(() => S.open && openP(S.open)); }
   if ((x = g("[data-open]"))) return openP(x.dataset.open);
   if ((x = g("[data-mn]"))) {
