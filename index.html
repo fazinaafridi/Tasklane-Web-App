@@ -2,15 +2,13 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tasklane</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;700&display=swap">
 <style>
 :root{--bg:#f2f5f9;--sf:#fff;--tx:#14213d;--mu:#5b6b85;--ln:#dce3ee;--ac:#0e8f7e;--ac2:#e3f4f1;--hi:#d64550;--md:#b98500;--lo:#4c7bd9}
 @media(prefers-color-scheme:dark){:root{--bg:#0f1623;--sf:#18212f;--tx:#e8eef8;--mu:#97a5bd;--ln:#2a3649;--ac:#35c2ae;--ac2:#14322f;--hi:#f0707a;--md:#e8b93a;--lo:#7ea2f0}}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
 button,input,select,textarea{font:inherit;color:inherit}
-button{font-weight:500}
-input,select,textarea{font-size:14px}
 :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 input,select,textarea{background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:7px 10px}
 .hide{display:none!important}
@@ -46,9 +44,10 @@ header input{margin-left:auto}
 .row{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--sf);border:1px solid var(--ln);border-radius:8px;margin-bottom:4px;cursor:pointer}
 .row:hover{border-color:var(--ac)}
 .ti{flex:1;min-width:0}
-.dn{text-decoration:line-through;color:var(--mu)}
-.ck{width:18px;height:18px;border-radius:50%;border:2px solid var(--mu);background:none;cursor:pointer;flex:none;padding:0}
-.ck.on{background:var(--ac);border-color:var(--ac);box-shadow:inset 0 0 0 3px var(--sf)}
+.dn{color:var(--mu)}.dn::before{content:"✓ ";color:#6b8e23;font-weight:700}
+.ck{width:20px;height:20px;border-radius:50%;border:2px solid var(--mu);background:none;cursor:pointer;flex:none;padding:0;display:inline-grid;place-items:center;color:#fff;font-size:13px;line-height:1}
+.ck.on{background:#6b8e23;border-color:#6b8e23}.ck.on::after{content:"✓";font-weight:700}
+#cmp.p{background:#6b8e23;border-color:#6b8e23}
 .due{color:var(--mu);font-size:13px}.od{color:var(--hi);font-weight:600}
 .pr{font-size:13px}.High{color:var(--hi)}.Medium{color:var(--md)}.Low{color:var(--lo)}
 .draft{font-size:12px;background:var(--ac2);color:var(--ac);border-radius:5px;padding:1px 6px;font-weight:600}
@@ -74,7 +73,7 @@ header input{margin-left:auto}
 .cd{min-height:96px;padding:4px;border-right:1px solid var(--ln);border-bottom:1px solid var(--ln);background:var(--sf);overflow:hidden}
 .cd.oth{background:var(--bg);color:var(--mu)}.cd.tdy .dn2{background:var(--ac);color:#fff}
 .dn2{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:11px;font-size:13px}
-.ci{font-size:13px;border-radius:5px;padding:1px 6px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:var(--ln)}.ci.x{opacity:.5;text-decoration:line-through}
+.ci{font-size:13px;border-radius:5px;padding:1px 6px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:var(--ln)}.ci.x{opacity:.8;color:#6b8e23}.ci.x::before{content:"✓ ";font-weight:700}
 .th{display:flex}.th>b,.tn{width:170px;flex:none;padding:6px 8px 6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-sizing:border-box;height:34px;line-height:22px}
 .th i{flex:none;text-align:center;font-style:normal;font-size:12px;color:var(--mu);padding:4px 0;border-left:1px solid var(--ln)}
 .tk{position:relative;height:34px;border-bottom:1px solid var(--ln)}
@@ -92,49 +91,21 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 .dd{position:absolute;left:0;right:0;bottom:100%;margin:0 0 4px;padding:4px;list-style:none;background:var(--sf);border:1px solid var(--ln);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);z-index:10}
 .dd li{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;cursor:pointer}
 .dd li:hover{background:var(--ac2)}.dd li span:last-child{color:var(--mu);font-size:13px;margin-left:auto}
-#panel{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);box-sizing:border-box;background:var(--sf);border-left:1px solid var(--ln);padding:14px 18px 22px;overflow:auto;transform:translateX(100%);transition:transform .2s,visibility .2s;visibility:hidden;z-index:20;box-shadow:-8px 0 24px rgba(0,0,0,.15)}
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(720px,100%);box-sizing:border-box;background:var(--sf);border-left:1px solid var(--ln);padding:16px 20px 28px;overflow:auto;transform:translateX(100%);transition:transform .2s,visibility .2s;visibility:hidden;z-index:20;box-shadow:-8px 0 24px rgba(0,0,0,.15)}
 #panel.open{transform:none;visibility:visible}
 .ph{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.pt{width:100%;box-sizing:border-box;font-size:19px;font-weight:600;margin:8px 0 5px;letter-spacing:-.025em}
-.fr{display:grid;grid-template-columns:104px 1fr;gap:7px;align-items:center;margin:7px 0}
-.fr>span{color:var(--mu);font-size:13px;font-weight:500}
+.pt{width:100%;box-sizing:border-box;font-size:23px;font-weight:700;margin:12px 0 6px}
+.fr{display:grid;grid-template-columns:104px 1fr;gap:8px;align-items:center;margin:10px 0}
+.fr>span{color:var(--mu);font-size:13px}
 .fr select,.fr input,.fr textarea{width:100%;box-sizing:border-box}
 .two2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#panel .fc{gap:4px}
-#panel .fc>span,#panel .fr>span{font-size:12px}
-#panel input:not([type=checkbox]):not([type=file]),#panel select,#panel textarea{font-size:13px;padding:6px 8px;border-radius:7px}
-#panel .fr2{gap:9px;margin:8px 0}
-#panel .pt{padding:7px 9px}
-#panel .more{border:1px solid var(--ln);border-radius:8px;padding:8px 10px;margin:10px 0}
-#panel .more summary{cursor:pointer;font-weight:600;color:var(--ac);font-size:13px;list-style:none}
-#panel .more summary::-webkit-details-marker{display:none}
-#panel .more summary:after{content:"＋";float:right}
-#panel .more[open] summary:after{content:"−"}
-#panel .more-body{padding-top:9px;display:grid;gap:8px}
-#panel h4{margin:15px 0 5px;font-size:13px}
-#panel .statusline{margin:7px 0}
-#panel .fc[style*="margin:12px 0"]{margin:8px 0!important}
-@media(max-width:760px){#panel{padding:12px 14px 20px}}
 #toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:40;max-width:90%}
 @media(max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}#sb{flex-direction:row;align-items:center;overflow-x:auto;border-right:0;border-bottom:1px solid var(--ln);padding:10px}.pj{white-space:nowrap;width:auto}#np,.me,.sh{display:none}.fr{grid-template-columns:1fr}}
 #cmenu{position:fixed;z-index:45;min-width:170px;background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
 #cmenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:7px;cursor:pointer}
 #cmenu button:hover{background:var(--ac2)}
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:grid;place-items:center}
-#dlg .wc{width:min(580px,94%);background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:20px;display:grid;gap:10px;max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box}
-#dlg .task-create .fr2{margin:2px 0;gap:10px}
-#dlg .task-create .fc{gap:4px}
-#dlg .task-create .fc>span{font-size:14px}
-#dlg .task-create textarea{resize:vertical;min-height:72px}
-#dlg .task-create .more{border:1px solid var(--ln);border-radius:9px;padding:9px 11px}
-#dlg .task-create .more summary{cursor:pointer;font-weight:600;color:var(--ac);list-style:none}
-#dlg .task-create .more summary::-webkit-details-marker{display:none}
-#dlg .task-create .more summary:after{content:"＋";float:right}
-#dlg .task-create .more[open] summary:after{content:"−"}
-#dlg .task-create .more-body{padding-top:10px;display:grid;gap:10px}
-#dlg .task-create .pjchk{max-height:120px;overflow:auto}
-#dlg .task-create .inline-actions{justify-content:flex-end;margin:4px 0 0}
-@media(max-width:480px){#dlg .wc{padding:14px;gap:8px}#dlg .task-create .fr2{gap:8px}}
+#dlg .wc{width:min(580px,94%);background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:24px;display:grid;gap:10px;max-height:90%;overflow:auto}
 #dlg h1{margin:0;color:var(--ac);font-size:21px}
 #dlg input,#dlg select{width:100%;box-sizing:border-box}
 #dlg .fr{margin:2px 0}
@@ -159,7 +130,7 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 .sq1{padding-right:28px!important;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.chip{display:inline-flex;align-items:center;background:var(--ac2);border-radius:999px;padding:2px 10px}.chip button{border:0;background:none;cursor:pointer;color:var(--mu);padding:0 0 0 6px;font-size:15px;line-height:1}
 .dd li[data-v].on{font-weight:600}
-.st-g{background:#2f9e5b!important;color:#fff}.st-r{background:#d64550!important;color:#fff}.st-y{background:#f2c200!important;color:#2b2100}.st-o{background:#ea7a1a!important;color:#fff}.st-n{background:#8a97ad!important;color:#fff}
+.st-g{background:#6b8e23!important;color:#fff}.st-r{background:#d64550!important;color:#fff}.st-y{background:#f2c200!important;color:#2b2100}.st-o{background:#ea7a1a!important;color:#fff}.st-n{background:#8a97ad!important;color:#fff}
 .lg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13px;color:var(--mu)}.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-2px}
 .th i{box-sizing:border-box}.th i small{font-size:9px;display:block;color:var(--mu)}
 .pjrow{display:flex;align-items:center}.pjrow .pj{flex:1}
@@ -169,7 +140,7 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 #popup h1{margin:0;font-size:18px;color:var(--hi)}
 #dtn,#dpn{font-size:19px;font-weight:700}
 .fr2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
-.fc{display:flex;flex-direction:column;gap:5px;min-width:0}.fc>span{color:var(--mu);font-size:13px;font-weight:500}
+.fc{display:flex;flex-direction:column;gap:5px;min-width:0}.fc>span{color:var(--mu);font-size:14px}
 .fc input,.fc select,.fc textarea{width:100%;box-sizing:border-box}
 @media(max-width:760px){.fr2{grid-template-columns:1fr}}
 </style></head>
@@ -194,7 +165,7 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 <aside id="panel" aria-label="Task details"></aside>
 <div id="toast" class="hide" role="status"></div>
 <div id="popup" class="hide" role="alertdialog" aria-modal="true" aria-label="Message"><div class="wc"><h1>Please check</h1><div id="popupMsg"></div><button class="btn p" id="popupOk" type="button">OK</button></div></div>
-<div id="cmenu" class="hide" role="menu"><button role="menuitem" data-cnew="task">Task</button><button role="menuitem" data-cnew="project">Project</button><button role="menuitem" data-cnew="team">Team</button></div>
+<div id="cmenu" class="hide" role="menu"><button role="menuitem" data-cnew="task">Task</button><button role="menuitem" data-cnew="project">Project</button><button role="menuitem" data-cnew="team">Team</button><button role="menuitem" data-cnew="import">Import Task(CSV)</button></div>
 <div id="dlg" class="hide" role="dialog" aria-label="Create"></div>
 <section id="welcome" class="hide" role="dialog" aria-label="Welcome"><div class="wc"><h1>Welcome to Tasklane</h1><div class="due">Create your account: choose your name and a password.</div><input id="wn" placeholder="Your name" aria-label="Your name"><input id="wp" type="password" placeholder="Password (min 6 characters)" autocomplete="new-password" aria-label="Password"><button class="btn p" id="wsave">Create my account</button></div></section>
 <section id="resetBox" class="hide" role="dialog" aria-label="Reset password" style="position:fixed;inset:0;background:var(--bg);z-index:70;display:grid;place-items:center"><div class="wc" style="width:min(360px,90%);background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:24px;display:grid;gap:10px"><h1 style="margin:0;color:var(--ac)">Reset password</h1><div class="due">Choose a new password for your Tasklane account.</div><input id="newPassword" type="password" placeholder="New password (min 6 characters)" autocomplete="new-password"><input id="confirmPassword" type="password" placeholder="Confirm new password" autocomplete="new-password"><button class="btn p" id="saveReset">Save new password</button></div></section>
@@ -208,14 +179,13 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S = { me: null, users: [], projects: [], tasks: [], scope: null, q: "", open: null, view: "list", m: new Date(), notifs: [], teams: [], att: [], openTeams: new Set(), newCollaborators: new Set(), pendingMentions: new Set() };
+const S = { me: null, users: [], projects: [], tasks: [], scope: null, q: "", open: null, view: "list", m: new Date(), notifs: [], teams: [], att: [], openTeams: new Set() };
 const PRIORITIES = ["", "High", "Medium", "Low"];
 
 let tt;
-const isErr = m => /could not|couldn.t|failed|error|only the|blocked|cannot|can't|must|not on|already|invalid|wrong|permission|violates|circular|turned off|expired|no rows|over 8 mb|linked to the first|^(enter|pick|select|choose|add a|paste)/i.test(m);
+const isErr = m => /could not|couldn.t|failed|error|only the|blocked|cannot|can't|must|not on|already|invalid|wrong|permission|violates|circular|turned off|expired|no rows|over 8 mb|larger than|exceeded|too large|maximum|linked to the first|^(enter|pick|select|choose|add a|paste)/i.test(m);
 const toast = m => {
   m = String(m); if (/duplicate key/i.test(m)) m = "That name already exists. Please choose a unique one.";
-  if (/row-level security/i.test(m)) m = "Your session may have expired, or you do not have permission for this. Refresh the page and sign in again. If it keeps happening, ask the owner.";
   if (isErr(m)) { $("#popupMsg").textContent = m; $("#popup").classList.remove("hide"); $("#popupOk").focus(); return; }   // errors: pop-up in the middle
   const t = $("#toast"); t.textContent = m; t.classList.remove("hide"); clearTimeout(tt); tt = setTimeout(() => t.classList.add("hide"), 3500);
 };
@@ -316,6 +286,104 @@ function enhMulti(box) {
   ul.addEventListener("click", ev => { const li = ev.target.closest("[data-k]"); if (!li) return; toggle(items()[+li.dataset.k].cb); i.value = ""; paint(); list(""); });
   ch.addEventListener("click", ev => { const b = ev.target.closest("[data-rm]"); if (b) { toggle(items()[+b.dataset.rm].cb); paint(); } });
 }
+/* ---------- Export (CSV / Excel) and Import from Asana (CSV) ---------- */
+const saveBlob = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); };
+const safeCell = v => { v = String(v == null ? "" : v); return /^[=+\-@]/.test(v) ? "'" + v : v; };   // stops spreadsheet formula injection
+const expRows = L => L.map(t => ({
+  "Task ID": t.id, "Created At": String(t.created_at || "").slice(0, 10), "Completed": t.done ? "Yes" : "No", "Name": t.title, "Section": t.section || "",
+  "Assignee": (U(t.assignee_id) || {}).name || "", "Assignee Email": (U(t.assignee_id) || {}).email || "", "Start Date": t.start_date || "", "Due Date": t.due_date || "",
+  "Priority": t.priority || "", "Type": t.type, "Projects": S.projects.filter(p => inP(t, p.id)).map(p => p.name).join("; "),
+  "Parent task": t.parent_id ? ((S.tasks.find(x => x.id === t.parent_id) || {}).title || "") : "", "Depends on": depsOf(t).map(x => x.title).join("; "),
+  "Visibility": t.visibility, "Owner": (U(t.created_by) || {}).name || "", "Status": t.status, "Description": t.description || "" }));
+const toCSV = rows => { const h = Object.keys(rows[0] || { Name: "" }), q = v => '"' + safeCell(v).replace(/"/g, '""') + '"'; return "\uFEFF" + [h, ...rows.map(r => h.map(k => r[k]))].map(r => r.map(q).join(",")).join("\r\n"); };
+function openExport(title, L) {
+  if (!L.length) return toast("There are no tasks to export here.");
+  S.exp = { title, rows: expRows(L) };
+  $("#dlg").innerHTML = `<div class="wc"><h1>Export tasks</h1><div><b>${L.length}</b> task${L.length === 1 ? "" : "s"} (including subtasks) from <b>${esc(title)}</b>.</div><div class="inline-actions"><button class="btn p" data-exp="csv">Download CSV</button><button class="btn p" data-exp="xlsx">Download Excel</button><button class="btn" data-dclose>Cancel</button></div></div>`;
+  $("#dlg").classList.remove("hide");
+}
+async function doExport(kind) {
+  const E = S.exp; if (!E) return; const name = E.title.replace(/[^\w.-]+/g, "_").slice(0, 40) + "_" + today();
+  if (kind === "csv") { saveBlob(new Blob([toCSV(E.rows)], { type: "text/csv;charset=utf-8" }), name + ".csv"); closeDlg(); return toast("CSV downloaded."); }
+  try {
+    if (!window.XLSX) await new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; sc.onload = ok; sc.onerror = () => no(new Error("x")); document.head.appendChild(sc); });
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(E.rows.map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, safeCell(v)])))), "Tasks");
+    XLSX.writeFile(wb, name + ".xlsx"); closeDlg(); toast("Excel file downloaded.");
+  } catch (_) { toast("Could not load the Excel library. Check your connection, or download the CSV instead."); }
+}
+function parseCSV(text) {
+  const rows = []; let row = [], f = "", q = false; text = text.replace(/^\uFEFF/, "");
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; }
+    else if (c !== "\r") f += c;
+  }
+  if (f !== "" || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+const okD = v => /^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null, untitled = s => !s || /^untitled section$/i.test(s);
+const rid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "i" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+const readText = f => f.text ? f.text() : new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsText(f); });
+function openImport() {
+  $("#cmenu").classList.add("hide"); S.imp = null;
+  $("#dlg").innerHTML = `<div class="wc"><h1>Import from Asana</h1><div class="due">In Asana open the project, then use the project menu, Export/Print, CSV. Choose that file here. Nothing is saved until you press Import.</div><input type="file" id="impFile" accept=".csv,text/csv" aria-label="Asana CSV file"><div id="impBody"></div><div class="inline-actions"><button class="btn p" id="impGo" type="button" disabled>Import</button><button class="btn" data-dclose>Cancel</button></div></div>`;
+  $("#dlg").classList.remove("hide");
+}
+function impNote() {
+  const el = $("#impNote"), v = ($("#impProj") || {}).value || ""; if (!el) return;
+  el.textContent = S.projects.some(x => x.name.toLowerCase() === v.trim().toLowerCase()) ? "A project with this name already exists: the tasks will be added to it." : "A new project with this name will be created.";
+}
+async function impLoad(file) {
+  const body = $("#impBody"), go = $("#impGo"); go.disabled = true; S.imp = null; body.innerHTML = ""; if (!file) return;
+  if (file.size > 5 * 1048576) return toast("That file is larger than 5 MB. Export the project from Asana in smaller parts.");
+  const rows = parseCSV(await readText(file)); if (rows.length < 2) return toast("That file has no rows to import.");
+  const head = rows[0].map(h => h.trim()), ix = n => head.indexOf(n), g = (r, n) => (ix(n) < 0 ? "" : (r[ix(n)] || "")).trim();
+  if (ix("Name") < 0 || ix("Task ID") < 0) return toast("This does not look like an Asana task export: the Name and Task ID columns are missing.");
+  const T = [], skipped = [];
+  rows.slice(1).filter(r => r.some(c => c.trim())).forEach(r => {
+    const name = g(r, "Name"); if (!name) { skipped.push(r); return; }
+    T.push({ aid: g(r, "Task ID"), name, sec: g(r, "Section/Column"), email: g(r, "Assignee Email").toLowerCase(), start: g(r, "Start Date"), due: g(r, "Due Date"), done: !!g(r, "Completed At"), created: g(r, "Created At"), notes: ix("Notes") < 0 ? "" : (r[ix("Notes")] || "").trim(), tags: g(r, "Tags"), proj: g(r, "Projects"), parent: g(r, "Parent task"), blocked: g(r, "Blocked By (Dependencies)") });
+  });
+  if (!T.length) return toast("No tasks with a name were found in that file.");
+  const tops = T.filter(t => !t.parent), subs = T.filter(t => t.parent), names = new Set(tops.map(t => t.name.toLowerCase()));
+  const secList = [...new Set(tops.map(t => t.sec).filter(x => !untitled(x)))], pname = ((T.find(t => t.proj) || {}).proj || file.name.replace(/\.csv$/i, "")).split(",")[0].trim();
+  const have = new Set(S.users.map(u => u.email)), missing = [...new Set(T.filter(t => t.email && !have.has(t.email)).map(t => t.email))];
+  const matched = T.filter(t => t.email && have.has(t.email)).length, orphans = subs.filter(t => !names.has(t.parent.toLowerCase())).length;
+  const ex = a => a.length ? a.slice(0, 8).map(esc).join(", ") + (a.length > 8 ? " and " + (a.length - 8) + " more" : "") : "none";
+  S.imp = { T, secList };
+  body.innerHTML = `<div class="fc" style="margin-top:10px"><span>Import into project</span><input id="impProj" value="${esc(pname)}" aria-label="Project name"></div><div id="impNote" class="due" style="margin:4px 0 8px"></div>
+    <div class="pnl"><div><b>${tops.length}</b> tasks and <b>${subs.length}</b> subtasks (${T.filter(t => t.done).length} already completed)</div>
+    <div style="margin-top:4px">Sections: ${ex(secList)}</div>
+    <div style="margin-top:4px">Tasks whose assignee was found in Tasklane: <b>${matched}</b>. Assignees not found: ${ex(missing)}${missing.length ? ". Those tasks are imported without an assignee: add the person to your approved list, ask them to sign in once, then assign them." : ""}</div>
+    ${orphans ? `<div style="margin-top:4px">${orphans} subtask(s) whose parent is not in the file will be imported as normal tasks.</div>` : ""}
+    ${skipped.length ? `<div style="margin-top:4px">${skipped.length} row(s) without a name (such as section headers) will be skipped.</div>` : ""}</div>`;
+  impNote(); go.disabled = false;
+}
+async function impRun() {
+  const P = S.imp; if (!P) return; const name = $("#impProj").value.trim(); if (!name) return toast("Enter a project name.");
+  const btn = $("#impGo"); btn.disabled = true; btn.textContent = "Importing…";
+  try {
+    let proj = S.projects.find(x => x.name.toLowerCase() === name.toLowerCase());
+    if (!proj) { const r = await sb.from("projects").insert({ name: name.slice(0, 80), sections: P.secList.length ? P.secList : ["To do", "Doing", "Done"] }).select().single(); if (r.error) return toast(r.error.message); proj = r.data; }
+    else { const cur = secs(proj), add = P.secList.filter(x => !cur.includes(x)); if (add.length) { const r = await sb.from("projects").update({ sections: [...cur, ...add] }).eq("id", proj.id); if (r.error) return toast(r.error.message); } }
+    P.T.forEach(t => (t.id = rid()));
+    const byAid = new Map(P.T.filter(t => t.aid).map(t => [t.aid, t.id])), byName = new Map(); P.T.filter(t => !t.parent).forEach(t => { if (!byName.has(t.name.toLowerCase())) byName.set(t.name.toLowerCase(), t.id); });
+    const rows = P.T.map((t, i) => {
+      const u = S.users.find(x => x.email === t.email), st = okD(t.start), du = okD(t.due);
+      return { id: t.id, project_id: proj.id, parent_id: t.parent ? (byName.get(t.parent.toLowerCase()) || null) : null, title: t.name.slice(0, 500), description: t.notes, done: t.done, assignee_id: u ? u.id : null,
+        start_date: st && du && st > du ? null : st, due_date: du, section: t.parent || untitled(t.sec) ? "" : t.sec, position: i, tags: t.tags ? t.tags.split(",").map(x => x.trim()).filter(Boolean) : [], status: "created", source: "asana", created_at: okD(t.created) || undefined };
+    });
+    for (const grp of [rows.filter(r => !r.parent_id), rows.filter(r => r.parent_id)]) {      // parents first, then subtasks
+      for (let i = 0; i < grp.length; i += 100) { const r = await sb.from("tasks").insert(grp.slice(i, i + 100)); if (r.error) return toast("Import stopped: " + r.error.message + (/source/i.test(r.error.message) ? " (Run the v3 SQL file first.)" : "")); }
+    }
+    const deps = []; P.T.forEach(t => (t.blocked || "").split(/[,;]/).map(x => x.trim()).filter(Boolean).forEach(tok => { const d = byAid.get(tok) || byName.get(tok.toLowerCase()); if (d && d !== t.id) deps.push({ task_id: t.id, dep_id: d }); }));
+    for (let i = 0; i < deps.length; i += 100) { const r = await sb.from("task_deps").insert(deps.slice(i, i + 100)); if (r.error) { toast("Tasks were imported, but some dependencies could not be saved: " + r.error.message); break; } }
+    closeDlg(); S.scope = proj.id; S.view = "list"; await load(); toast("Imported " + rows.length + " tasks into " + proj.name + ".");
+  } finally { const b = $("#impGo"); if (b) { b.disabled = false; b.textContent = "Import"; } }
+}
 async function googleLogin() {
   const r = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: location.origin + location.pathname } });
   if (r.error) toast("Google sign-in failed: " + r.error.message);
@@ -331,7 +399,7 @@ async function authAction(kind) {
 }
 sb.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") { $("#resetBox").classList.remove("hide"); return; }
-  if (!session) { const was = !!S.me; S.me = null; sb.removeAllChannels(); showAuth(); if (was && !S.leaving) toast("Your session has expired. Please sign in again."); return; }
+  if (!session) { S.me = null; sb.removeAllChannels(); return showAuth(); }
   if (S.me && S.me.id === session.user.id) return;   // ignore token refreshes and repeat events
   S.me = session.user;
   // Do not call Supabase inside this callback (it deadlocks on page refresh). Defer it.
@@ -393,8 +461,7 @@ async function patch(id, fields) {
   const t = S.tasks.find(x => x.id === id); if (!t) return;
   const old = { ...t }; Object.assign(t, fields); render();
   const r = await sb.from("tasks").update(fields).eq("id", id);
-  if (r.error) { Object.assign(t, old); render(); toast(r.error.message); return false; }
-  return true;
+  if (r.error) { Object.assign(t, old); render(); toast(r.error.message); }
 }
 
 /* ---------- views ---------- */
@@ -519,13 +586,13 @@ const rSubs = () => {
   $("#sp").textContent = k.length ? `(${k.filter(x => x.done).length} of ${k.length} done)` : "";
   $("#subs").innerHTML = k.map(x => `<div class="row" data-open="${x.id}"><button class="ck ${x.done ? "on" : ""}" data-done="${x.id}" aria-label="Toggle complete"${lock(x)}></button><span class="ti ${x.done ? "dn" : ""}">${esc(x.title)}</span>${av(x.assignee_id)}</div>`).join("");
 };
-function mention(inputId, dropdownId) {
-  const ta = $("#" + inputId), d = $("#" + dropdownId); if (!ta || !d) return;
+function mention() {
+  const ta = $("#cm"), d = $("#md"); if (!ta || !d) return;
   const m = /(^|\s)@([\w.-]*)$/.exec(ta.value.slice(0, ta.selectionStart));
   if (!m) { d.hidden = true; return; }
   const q = m[2].toLowerCase();
-  const L = S.users.filter(u => u.id !== S.me.id && (u.name.toLowerCase().startsWith(q) || u.email.toLowerCase().startsWith(q))).slice(0, 6);
-  d.innerHTML = L.map(u => `<li role="option" data-mn="${esc(u.name)}" data-uid="${u.id}" data-for="${inputId}">${av(u.id)}<b>${esc(u.name)}</b><span>${esc(u.email)}</span></li>`).join("");
+  const L = S.users.filter(u => u.name.toLowerCase().startsWith(q) || u.email.toLowerCase().startsWith(q)).slice(0, 5);
+  d.innerHTML = L.map(u => `<li role="option" data-mn="${esc(u.name)}">${av(u.id)}<b>${esc(u.name)}</b><span>${esc(u.email)}</span></li>`).join("");
   d.hidden = !L.length;
 }
 async function loadFeed() {
@@ -593,12 +660,6 @@ async function sideChange(el) {
     r = el.checked ? await sb.from("task_shares").insert({ task_id: S.open, user_id: el.dataset.share }) : await sb.from("task_shares").delete().eq("task_id", S.open).eq("user_id", el.dataset.share);
     if (r.error) { toast(r.error.message); el.checked = !el.checked; } return;
   }
-  if (el.dataset.collab) {
-    const uid = el.dataset.collab, task = S.tasks.find(a => a.id === S.open);
-    r = el.checked ? await sb.from("task_collaborators").insert({ task_id: S.open, user_id: uid }) : await sb.from("task_collaborators").delete().eq("task_id", S.open).eq("user_id", uid);
-    if (r.error) { toast(r.error.message); el.checked = !el.checked; return; }
-    return loadSide();
-  }
   if (el.dataset.tproj) {
     const id = S.open, pid = el.dataset.tproj;
     r = el.checked ? await sb.from("task_projects").insert({ task_id: id, project_id: pid }) : await sb.from("task_projects").delete().eq("task_id", id).eq("project_id", pid);
@@ -615,7 +676,7 @@ async function sideChange(el) {
   if (el.id === "fi") { for (const f of el.files) await upload(f); el.value = ""; }
 }
 async function upload(f) {
-  if (f.size > 8 * 1048576) return toast(f.name + " is over 8 MB. Paste a Drive link instead.");
+  if (f.size > 2 * 1048576) return toast('"' + f.name + '" is larger than the 2 MB limit (' + (f.size / 1048576).toFixed(1) + " MB). Upload a file up to 2 MB, or paste a Google Drive link instead.");
   toast("Uploading " + f.name + "…");
   const path = `${S.open}/${Date.now()}-${f.name.replace(/[^\w.-]/g, "_")}`;
   const u = await sb.storage.from("task-files").upload(path, f);
@@ -625,14 +686,9 @@ async function upload(f) {
   toast("Uploaded " + f.name); loadSide();
 }
 async function loadSide() {
-  const id = S.open, [sh, co, at] = await Promise.all([sb.from("task_shares").select("user_id").eq("task_id", id), sb.from("task_collaborators").select("user_id").eq("task_id", id), sb.from("attachments").select("*").eq("task_id", id).order("created_at")]);
+  const id = S.open, [sh, at] = await Promise.all([sb.from("task_shares").select("user_id").eq("task_id", id), sb.from("attachments").select("*").eq("task_id", id).order("created_at")]);
   if (S.open !== id) return;
-  const ids = (sh.data || []).map(x => x.user_id), cids = (co.data || []).map(x => x.user_id), t = S.tasks.find(a => a.id === id), own = t.created_by === S.me.id;
-  if (co.error && !/does not exist|schema cache/i.test(co.error.message || "")) toast("Could not load collaborators: " + co.error.message);
-  if ($("#collabs")) {
-    $("#collabs").innerHTML = S.users.filter(u => u.id !== t.created_by).map(u => `<label style="display:block"><input type="checkbox" data-collab="${u.id}" ${cids.includes(u.id) ? "checked" : ""}> ${esc(u.name)} · ${esc(u.email)}</label>`).join("") || "No other registered members yet.";
-    enhMulti($("#collabs"));
-  }
+  const ids = (sh.data || []).map(x => x.user_id), t = S.tasks.find(a => a.id === id), own = t.created_by === S.me.id;
   if ($("#shr")) $("#shr").innerHTML = S.users.filter(u => u.id !== t.created_by).map(u => `<label style="display:block"><input type="checkbox" data-share="${u.id}" ${ids.includes(u.id) ? "checked" : ""} ${own ? "" : "disabled"}> ${esc(u.name)} · ${esc(u.email)}</label>`).join("") || "No one else yet.";
   if ($("#shr")) enhMulti($("#shr"));
   S.att = at.data || [];
@@ -669,8 +725,9 @@ async function openFile(id) {
 const closeDlg = () => $("#dlg").classList.add("hide");
 function openCreate(kind, o = {}) {
   $("#cmenu").classList.add("hide");
+  if (kind === "import") return openImport();
   if (kind === "team") { S.scope = "teams"; closeP(); render(); const i = $("#tn"); if (i) i.focus(); return; }   // team form lives on the Teams page
-  const mine = !!o.mine || S.scope === "mine", d = $("#dlg"); S.newSec = o.section || ""; S.newCollaborators = new Set(); S.newShares = new Set(); const dteam = ((S.projects.find(x => x.id === o.pid)) || {}).team_id || "";
+  const mine = !!o.mine || S.scope === "mine", d = $("#dlg"); S.newSec = o.section || ""; const dteam = ((S.projects.find(x => x.id === o.pid)) || {}).team_id || "";
   d.innerHTML = kind === "project"
     ? `<div class="wc"><h1>New project</h1><input id="dpn" placeholder="Project name (must be unique)" aria-label="Project name">
        <div class="fr2"><div class="fc"><span>Start date</span><input type="date" id="dps" value="${today()}" aria-label="Project start date"></div><div class="fc"><span>End date</span><input type="date" id="dpe" aria-label="Project end date"></div></div>
@@ -679,20 +736,14 @@ function openCreate(kind, o = {}) {
        <div class="fc"><span>Or create a new team for this project</span><input id="dpnt" placeholder="New team name (must be unique)" aria-label="New team name"></div>
        <div class="fc" style="margin-top:10px"><span>New team members</span><div class="pjchk">${S.users.filter(u => u.id !== S.me.id).map(u => `<label><input type="checkbox" data-dpmem="${u.id}">${esc(u.name)}</label>`).join("") || '<span class="due">No other people yet.</span>'}</div></div>
        <div class="inline-actions"><button class="btn p" data-dgo="project">Create project</button><button class="btn" data-dclose>Cancel</button></div></div>`
-    : `<div class="wc task-create"><h1>New task</h1>
-       <div class="fc"><span>Task name *</span><input id="dtn" placeholder="Enter task name" aria-label="Task name" autocomplete="off"></div>
-       <div class="fc"><span>Assignee</span>${combo("dta", mine ? S.me.id : "")}</div>
+    : `<div class="wc"><h1>New task</h1><input id="dtn" placeholder="Task name" aria-label="Task name">
+       <div class="fr2"><div class="fc"><span>Project</span><div class="pjchk">${S.projects.map(x => `<label><input type="checkbox" data-dpj="${x.id}" ${o.pid === x.id ? "checked" : ""}>${esc(x.name)}</label>`).join("")}</div></div>
+         <div class="fc"><span>Team</span><select id="dtt" aria-label="Team"><option value="">No team</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === dteam ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></div>
        <div class="fr2"><div class="fc"><span>Start date</span><input type="date" id="dts" value="${today()}" aria-label="Start date"></div><div class="fc"><span>Due date</span><input type="date" id="dtd" value="${mine ? today() : ""}" aria-label="Due date"></div></div>
-       <div class="fc"><span>Description</span><div style="position:relative"><textarea id="dtde" rows="2" placeholder="What is this task about? Type @ to mention someone" aria-label="Description"></textarea><ul id="dmd" class="dd" role="listbox" hidden></ul></div></div>
-       <details class="more"><summary>More options</summary><div class="more-body">
-         <div class="fr2"><div class="fc"><span>Project</span><div class="pjchk">${S.projects.map(x => `<label><input type="checkbox" data-dpj="${x.id}" ${o.pid === x.id ? "checked" : ""}>${esc(x.name)}</label>`).join("") || '<span class="due">No projects available.</span>'}</div></div>
-         <div class="fc"><span>Dependencies</span><div class="pjchk">${S.tasks.filter(x => !x.parent_id && (!o.pid || inP(x, o.pid))).slice(0, 300).map(x => `<label><input type="checkbox" data-ddep="${x.id}">${esc(x.title)}</label>`).join("") || '<span class="due">No tasks to depend on yet.</span>'}</div></div></div>
-         <div class="fr2"><div class="fc"><span>Team</span><select id="dtt" aria-label="Team"><option value="">No team</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === dteam ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
-         <div class="fc"><span>Type</span><select id="dty" aria-label="Type"><option value="task">Task</option><option value="milestone">Milestone</option><option value="event">Event</option></select></div></div>
-         <div class="fc"><span>Visibility</span><select id="dtvis" aria-label="Task visibility"><option value="public" selected>Public · everyone in the workspace</option><option value="private">Private · only me</option><option value="shared">Shared · selected people</option><option value="team">Team · members of the selected team</option></select></div>
-         <div class="fc hide" id="dtshareRow"><span>Share with · access</span><div class="pjchk">${S.users.filter(u => u.id !== S.me.id).map(u => `<label><input type="checkbox" data-dshare="${u.id}">${esc(u.name)} · ${esc(u.email)}</label>`).join("") || '<span class="due">No other registered members yet.</span>'}</div></div>
-         <div class="fc"><span>Priority</span><select id="dtpr" aria-label="Priority">${opts(PRIORITIES, "Medium")}</select></div>
-       </div></details>
+       <div class="fr2"><div class="fc"><span>Assignee</span>${combo("dta", mine ? S.me.id : "")}</div><div class="fc"><span>Type</span><select id="dty" aria-label="Type"><option value="task">Task</option><option value="milestone">Milestone</option><option value="event">Event</option></select></div></div>
+       <div class="fr2"><div class="fc"><span>Dependency</span><div class="pjchk">${S.tasks.filter(x => !x.parent_id && (!o.pid || inP(x, o.pid))).slice(0, 300).map(x => `<label><input type="checkbox" data-ddep="${x.id}">${esc(x.title)}</label>`).join("") || '<span class="due">No tasks to depend on yet.</span>'}</div></div>
+         <div class="fc"><span>Priority</span><select id="dtpr" aria-label="Priority">${opts(PRIORITIES, "")}</select></div></div>
+       <div class="fc"><span>Description</span><textarea id="dtde" rows="3" placeholder="What is this task about?" aria-label="Description"></textarea></div>
        <div class="inline-actions"><button class="btn p" data-dgo="task">Create task</button><button class="btn" data-dclose>Cancel</button></div></div>`;
   d.classList.remove("hide"); enhance(d); d.querySelectorAll(".pjchk").forEach(enhMulti); d.querySelector("input").focus();
 }
@@ -720,21 +771,9 @@ async function doCreate(kind, btn) {
     if (due && sd0 && due < sd0) return toast("The due date cannot be before the start date.");
     const pids = [...document.querySelectorAll("[data-dpj]:checked")].map(c => c.dataset.dpj), tid = $("#dtt").value || null;   // projects are optional
     const deps = [...document.querySelectorAll("[data-ddep]:checked")].map(c => c.dataset.ddep);
-    const visibility = $("#dtvis").value;
-    const shares = visibility === "shared" ? [...document.querySelectorAll("[data-dshare]:checked")].map(c => c.dataset.dshare) : [];
-    if (visibility === "shared" && !shares.length) return toast("Select at least one person to share this task with.");
-    if (visibility === "team" && !tid) return toast("Select a team for a team-visible task.");
-    const r = await sb.from("tasks").insert({ project_id: pids[0] || null, team_id: tid, title, type: $("#dty").value, priority: $("#dtpr").value || null, description: $("#dtde").value.trim(), section: S.newSec || "", assignee_id: null, start_date: sd0, due_date: due, visibility, status: "draft" }).select().single();
+    const r = await sb.from("tasks").insert({ project_id: pids[0] || null, team_id: tid, title, type: $("#dty").value, priority: $("#dtpr").value || null, description: $("#dtde").value.trim(), section: S.newSec || "", assignee_id: null, start_date: sd0, due_date: due, status: "draft" }).select().single();
     if (r.error) return toast(r.error.message);
     S.tasks.push(r.data);
-    if (shares.length) {
-      const sr = await sb.from("task_shares").insert(shares.map(user_id => ({ task_id: r.data.id, user_id })));
-      if (sr.error) toast("Task created, but sharing could not be saved: " + sr.error.message);
-    }
-    if (S.newCollaborators.size) {
-      const cr = await sb.from("task_collaborators").insert([...S.newCollaborators].map(user_id => ({ task_id: r.data.id, user_id })));
-      if (cr.error) toast("Task created, but one or more collaborators could not be added: " + cr.error.message);
-    }
     if (pids.length > 1) { const m = await sb.from("task_projects").insert(pids.slice(1).map(project_id => ({ task_id: r.data.id, project_id }))); if (m.error) toast("Linked to the first project only: " + m.error.message); }
     if (deps.length) { const dm = await sb.from("task_deps").insert(deps.map(dep_id => ({ task_id: r.data.id, dep_id }))); if (dm.error) toast("The task was created, but its dependencies could not be saved: " + dm.error.message); }
     if (tid && aid) await sb.from("team_members").insert({ team_id: tid, user_id: aid });
@@ -766,7 +805,7 @@ function render() {
     S.projects.map(x => `<button class="pj ${x.id === S.scope ? "on" : ""}" data-sc="${x.id}"><i></i>${esc(x.name)}<em>${S.tasks.filter(t => inP(t, x.id) && !t.parent_id && !t.done).length}</em></button>`).join("") +
     `<div class="me">Signed in as ${esc(S.me.email)}<br><button class="btn" id="pwd" style="margin-top:6px">Reset password</button> <button class="btn" id="out" style="margin-top:6px">Sign out</button></div>`;
   $("#title").textContent = mine ? "My tasks" : S.scope === "inbox" ? "Inbox" : S.scope === "teams" ? "Teams" : S.scope === "portfolio" ? "Portfolio" : S.scope === "indep" ? "Independent tasks" : p ? p.name : "";
-  $("#tabs").innerHTML = (mine || p) ? (mine ? [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["files", "Files"]] : [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["time", "Timeline"], ["dash", "Dashboard"], ["team", "Team"], ["files", "Files"]]).map(([k, l]) => `<button class="${curView() === k ? "on" : ""}" data-view="${k}">${l}</button>`).join("") + (p && p.created_by === S.me.id ? '<button class="btn" id="renP" style="margin:4px 0 4px auto">Rename project</button><button class="btn d" id="delP" style="margin:4px 0">Delete project</button>' : "") : "";
+  $("#tabs").innerHTML = (mine || p) ? (mine ? [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["files", "Files"]] : [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["time", "Timeline"], ["dash", "Dashboard"], ["team", "Team"], ["files", "Files"]]).map(([k, l]) => `<button class="${curView() === k ? "on" : ""}" data-view="${k}">${l}</button>`).join("") + '<button class="btn" id="expBtn" style="margin:4px 8px 4px auto">Export</button>' + (p && p.created_by === S.me.id ? '<button class="btn" id="renP" style="margin:4px 0">Rename project</button><button class="btn d" id="delP" style="margin:4px 0">Delete project</button>' : "") : "";
   const q = S.q.toLowerCase();
   const all = S.tasks.filter(t => !t.parent_id && t.title.toLowerCase().includes(q));
   let h;
@@ -805,31 +844,27 @@ function crumbsHtml(t) {
 function openP(id) {
   const t = S.tasks.find(x => x.id === id); if (!t) return;
   S.open = id;
-  S.pendingMentions = new Set();
   const p = S.projects.find(x => x.id === t.project_id);
   const mine = t.created_by === S.me.id;
   const deps = S.tasks.filter(x => !x.parent_id && x.id !== t.id && (x.project_id === t.project_id || !!(S.td && S.td[t.id] && S.td[t.id].has(x.id))));   // same-project tasks plus anything already chosen
   $("#panel").innerHTML = `
   ${crumbsHtml(t)}<div class="ph"><button class="btn ${t.done ? "p" : ""}" id="cmp"${lock(t)}>✓ ${t.done ? "Completed" : "Mark complete"}</button>
-    <span><button class="btn" id="dup">Duplicate</button> ${mine ? '<button class="btn d" id="del">Delete</button>' : ""} <button class="btn" data-close>Close</button></span></div>
+    <span><button class="btn" id="expOne">Export</button> <button class="btn" id="dup">Duplicate</button> ${mine ? '<button class="btn d" id="del">Delete</button>' : ""} <button class="btn" data-close>Close</button></span></div>
   <div class="statusline">${t.status === "draft" ? '<span class="draft">Draft · only you can see it. Assign it to someone to create it.</span>' : '<span class="draft">Created</span>'}</div>
   <input class="pt" data-f="title" value="${esc(t.title)}" aria-label="Task name" ${mine ? "" : "disabled title=\"Only the task creator can rename this task\""}>
-  <div class="fc" style="margin:8px 0"><span>Assignee</span><div style="display:flex;gap:6px;align-items:center">${combo("assigneeChoice", t.assignee_id)}<button class="btn" id="assignTask" type="button">Assign</button></div></div>
+  <div class="fc" style="margin:12px 0"><span>Assignee</span><div style="display:flex;gap:6px;align-items:center">${combo("assigneeChoice", t.assignee_id)}<button class="btn" id="assignTask" type="button">Assign</button></div></div>
+  <div class="fr2"><div class="fc"><span>Project</span><div class="pjchk">${S.projects.map(x => `<label><input type="checkbox" data-tproj="${x.id}" ${inP(t, x.id) ? "checked" : ""} ${x.id === t.project_id ? "disabled" : ""}>${esc(x.name)}</label>`).join("")}</div></div>
+    <div class="fc"><span>Team</span><select data-f="team_id" ${mine ? "" : "disabled"}><option value="">No team</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === t.team_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></div>
   <div class="fr2"><div class="fc"><span>Start date</span><input type="date" data-f="start_date" value="${t.start_date || ""}" aria-label="Start date"></div><div class="fc"><span>Due date</span><input type="date" data-f="due_date" value="${t.due_date || ""}" aria-label="Due date"></div></div>
-  <div class="fc" style="margin:8px 0"><span>Description</span><div style="position:relative"><textarea id="taskDesc" data-f="description" rows="3" placeholder="What is this task about? Type @ to mention someone">${esc(t.description)}</textarea><ul id="pmd" class="dd" role="listbox" hidden></ul></div></div>
-  <details class="more"><summary>More options</summary><div class="more-body">
-    <div class="fr2"><div class="fc"><span>Project</span><div class="pjchk">${S.projects.map(x => `<label><input type="checkbox" data-tproj="${x.id}" ${inP(t, x.id) ? "checked" : ""} ${x.id === t.project_id ? "disabled" : ""}>${esc(x.name)}</label>`).join("")}</div></div>
-      <div class="fc"><span>Dependencies</span><div class="pjchk">${deps.map(x => `<label><input type="checkbox" data-tdep="${x.id}" ${((S.td && S.td[t.id]) || new Set()).has(x.id) ? "checked" : ""}>${esc(x.title)}</label>`).join("") || '<span class="due">No other tasks in this project yet.</span>'}</div></div></div>
-    <div class="fr2"><div class="fc"><span>Team</span><select data-f="team_id" ${mine ? "" : "disabled"}><option value="">No team</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === t.team_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
-      <div class="fc"><span>Type</span><select data-f="type">${opts(["task", "milestone", "event"], t.type, ["Task", "Milestone", "Event"])}</select></div></div>
-    <div class="fr2"><div class="fc"><span>Visibility</span><select data-f="visibility" ${mine ? "" : "disabled"}>${opts(["project", "private", "shared", "team", "public"], t.visibility, ["Project: people connected to the project", "Private: only me", "Shared: selected people", "Team: members of one team", "Public: everyone in the workspace"])}</select></div><div class="fc"><span>Priority</span><select data-f="priority">${opts(PRIORITIES, t.priority || "")}</select></div></div>
-    <div class="fr2"><div class="fc"><span>Section</span><select data-f="section">${opts(secs(p), secOf(t, p))}</select></div>
-      <div class="fc"><span>Owner</span>${mine ? `<div style="display:flex;gap:6px;align-items:center"><div style="flex:1;min-width:0"><select id="ownSel" aria-label="New owner">${S.users.map(u => `<option value="${u.id}" ${u.id === t.created_by ? "selected" : ""}>${esc(u.name)}${u.id === t.created_by ? " (current owner)" : ""}</option>`).join("")}</select></div><button class="btn" id="ownGo" type="button">Transfer ownership</button></div>` : `<div>${esc((U(t.created_by) || {}).name || "Unknown")}</div>`}</div></div>
-    <div class="fc ${t.visibility === "shared" ? "" : "hide"}" id="shareRow" style="margin:8px 0"><span>Share with · access</span><div id="shr" class="due">Loading…</div></div>
-    <div class="fc" style="margin:8px 0"><span>Collaborators · follow this task and receive updates</span><div id="collabs" class="pjchk due">Loading…</div></div>
-  </div></details>
+  <div class="fr2"><div class="fc"><span>Type</span><select data-f="type">${opts(["task", "milestone", "event"], t.type, ["Task", "Milestone", "Event"])}</select></div><div class="fc"><span>Section</span><select data-f="section">${opts(secs(p), secOf(t, p))}</select></div></div>
+  <div class="fr2"><div class="fc"><span>Dependency</span><div class="pjchk">${deps.map(x => `<label><input type="checkbox" data-tdep="${x.id}" ${((S.td && S.td[t.id]) || new Set()).has(x.id) ? "checked" : ""}>${esc(x.title)}</label>`).join("") || '<span class="due">No other tasks in this project yet.</span>'}</div></div>
+    <div class="fc"><span>Priority</span><select data-f="priority">${opts(PRIORITIES, t.priority || "")}</select></div></div>
+  <div class="fr2"><div class="fc"><span>Visibility</span><select data-f="visibility" ${mine ? "" : "disabled"}>${opts(["project", "private", "shared", "team", "public"], t.visibility, ["Project: people connected to the project", "Private: only me", "Shared: selected people", "Team: members of one team", "Public: everyone in the workspace"])}</select></div>
+    <div class="fc"><span>Owner</span>${mine ? `<div style="display:flex;gap:6px;align-items:center"><div style="flex:1;min-width:0"><select id="ownSel" aria-label="New owner">${S.users.map(u => `<option value="${u.id}" ${u.id === t.created_by ? "selected" : ""}>${esc(u.name)}${u.id === t.created_by ? " (current owner)" : ""}</option>`).join("")}</select></div><button class="btn" id="ownGo" type="button">Transfer ownership</button></div>` : `<div>${esc((U(t.created_by) || {}).name || "Unknown")}</div>`}</div></div>
+  <div class="fc ${t.visibility === "shared" ? "" : "hide"}" id="shareRow" style="margin:12px 0"><span>Share with</span><div id="shr" class="due">Loading…</div></div>
+  <div class="fc" style="margin:12px 0"><span>Description</span><textarea data-f="description" rows="6" placeholder="What is this task about?">${esc(t.description)}</textarea></div>
   ${t.parent_id ? "" : `<h4>Subtasks <span id="sp"></span></h4><div id="subs"></div><div class="addtask"><input class="sa" id="sa" placeholder="+ Add subtask" aria-label="Add a subtask"><button class="btn" id="addSubtask" type="button">Add subtask</button></div>`}
-  <h4>Attachments</h4><div id="atts"></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="upBtn" type="button">Upload file</button><input type="file" id="fi" multiple class="hide"><input id="lk" class="sa" style="flex:1;min-width:140px;width:auto" placeholder="Or paste a link (Drive, etc.)" aria-label="Attachment link"><button class="btn" id="addLink" type="button">Add link</button></div>
+  <h4>Attachments</h4><div class="due" style="margin-bottom:6px">Maximum file size is 2 MB. For larger files, paste a Google Drive link below.</div><div id="atts"></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="upBtn" type="button">Upload file</button><input type="file" id="fi" multiple class="hide"><input id="lk" class="sa" style="flex:1;min-width:140px;width:auto" placeholder="Or paste a Google Drive link" aria-label="Attachment link"><button class="btn" id="addLink" type="button">Add link</button></div>
   <h4>Activity and comments</h4><div id="feed"><div class="due">Loading…</div></div>
   <div style="position:relative"><textarea id="cm" rows="2" class="sa" placeholder="Add a comment. Type @ to mention someone" aria-label="Comment"></textarea><ul id="md" class="dd" role="listbox" hidden></ul></div>
   <div style="text-align:right;margin-top:6px"><button class="btn p" id="cmb">Comment</button></div>`;
@@ -1003,6 +1038,10 @@ document.addEventListener("click", async e => {
     const r = await sb.from("projects").update({ created_by: nid }).eq("id", pid); if (r.error) return toast(r.error.message);
     await load(); return toast("Ownership transferred.");
   }
+  if (g("#impGo")) return impRun();
+  if (g("#expBtn")) { const pj = proj(); return pj ? openExport(pj.name, S.tasks.filter(t => inP(t, pj.id) || (t.parent_id && (par => !!par && inP(par, pj.id))(S.tasks.find(x => x.id === t.parent_id))))) : openExport("My tasks", S.tasks.filter(t => t.assignee_id === S.me.id)); }
+  if (g("#expOne")) { const t = S.tasks.find(a => a.id === S.open); return t && openExport(t.title, [t, ...S.tasks.filter(x => x.parent_id === t.id)]); }
+  if ((x = g("[data-exp]"))) return doExport(x.dataset.exp);
   if (g("#upBtn")) return $("#fi").click();
   if (g("#addLink")) {
     const v = $("#lk").value.trim(); if (!/^https:\/\//.test(v)) return toast("Paste a link that starts with https://");
@@ -1040,17 +1079,12 @@ document.addEventListener("click", async e => {
     $("#newPassword").value = ""; $("#confirmPassword").value = "";
     $("#resetBox").classList.remove("hide"); return;
   }
-  if (g("#out")) { S.leaving = true; closeP(); return sb.auth.signOut(); }
+  if (g("#out")) { closeP(); return sb.auth.signOut(); }
   if ((x = g("[data-done]"))) { e.stopPropagation(); const t = S.tasks.find(a => a.id === x.dataset.done); return toggleDone(t).then(() => S.open && openP(S.open)); }
   if ((x = g("[data-open]"))) return openP(x.dataset.open);
   if ((x = g("[data-mn]"))) {
-    const id = x.dataset.for || "cm", ta = $("#" + id); if (!ta) return;
-    const p = ta.selectionStart, before = ta.value.slice(0, p), b = before.replace(/(^|\s)@[\w.-]*$/, (m, lead) => lead + "@" + x.dataset.mn + " ");
-    ta.value = b + ta.value.slice(p); ta.focus(); ta.setSelectionRange(b.length, b.length);
-    if (id === "dtde" && x.dataset.uid) S.newCollaborators.add(x.dataset.uid);
-    if (id === "taskDesc" && x.dataset.uid) S.pendingMentions.add(x.dataset.uid);
-    const dd = id === "cm" ? "md" : id === "dtde" ? "dmd" : "pmd"; $("#" + dd).hidden = true;
-    ta.dispatchEvent(new Event("input", { bubbles: true })); return;
+    const ta = $("#cm"), p = ta.selectionStart, b = ta.value.slice(0, p).replace(/@[\w.-]*$/, "@" + x.dataset.mn + " ");
+    ta.value = b + ta.value.slice(p); ta.focus(); ta.setSelectionRange(b.length, b.length); $("#md").hidden = true; return;
   }
   if ((x = g("[data-mv]"))) { const n = +x.dataset.mv; S.m = n ? new Date(S.m.getFullYear(), S.m.getMonth() + n, 1) : new Date(); return render(); }
   if (g("#cmb")) {
@@ -1077,8 +1111,8 @@ document.addEventListener("click", async e => {
 
 document.addEventListener("change", e => {
   const el = e.target, f = el.dataset.f;
-  if (el.id === "dtvis") { $("#dtshareRow").classList.toggle("hide", el.value !== "shared"); return; }
-  if (el.dataset.tmem || el.dataset.share || el.dataset.collab || el.id === "fi" || el.dataset.tproj || el.dataset.tdep) return sideChange(el);
+  if (el.id === "impFile") return impLoad(el.files && el.files[0]);
+  if (el.dataset.tmem || el.dataset.share || el.id === "fi" || el.dataset.tproj || el.dataset.tdep) return sideChange(el);
   if (!f || !S.open) return;
   let v = el.value;
   if (f === "title" && S.tasks.find(t => t.id === S.open)?.created_by !== S.me.id) { toast("Only the task creator can rename this task."); openP(S.open); return; }
@@ -1086,21 +1120,7 @@ document.addEventListener("change", e => {
   if (["assignee_id", "start_date", "due_date", "priority", "team_id", "dep_id"].includes(f) && v === "") v = null;
   if (f === "dep_id" && v) { let c = S.tasks.find(x => x.id === v), n = 0; while (c && n++ < 50) { if (c.dep_id === S.open) { toast("That would create a circular dependency."); openP(S.open); return; } c = S.tasks.find(x => x.id === c.dep_id); } }
   if (f === "visibility") { $("#shareRow").classList.toggle("hide", v !== "shared"); }
-  patch(S.open, { [f]: v }).then(async saved => {
-    if (!saved) return;
-    if (f === "description" && S.pendingMentions.size) {
-      const ids = [...S.pendingMentions]; S.pendingMentions.clear();
-      const existing = await sb.from("task_collaborators").select("user_id").eq("task_id", S.open);
-      if (existing.error) return toast("Description saved, but collaborators could not be checked: " + existing.error.message);
-      const have = new Set((existing.data || []).map(x => x.user_id)), add = ids.filter(uid => !have.has(uid));
-      if (add.length) {
-        const cr = await sb.from("task_collaborators").insert(add.map(user_id => ({ task_id: S.open, user_id })));
-        if (cr.error) toast("Description saved, but a mentioned collaborator could not be added: " + cr.error.message);
-        else loadSide();
-      }
-    }
-    return loadFeed();
-  });
+  patch(S.open, { [f]: v }).then(() => loadFeed());
 });
 
 document.addEventListener("keydown", async e => {
@@ -1127,12 +1147,7 @@ document.addEventListener("keydown", async e => {
   }
 });
 
-document.addEventListener("input", e => {
-  if (e.target.id === "cm") mention("cm", "md");
-  if (e.target.id === "dtde") mention("dtde", "dmd");
-  if (e.target.id === "taskDesc") mention("taskDesc", "pmd");
-  if (e.target.id === "q") { S.q = e.target.value; render(); $("#q").focus(); }
-});
+document.addEventListener("input", e => { if (e.target.id === "impProj") impNote(); if (e.target.id === "cm") mention(); if (e.target.id === "q") { S.q = e.target.value; render(); $("#q").focus(); } });
 
 /* ---------- board drag and drop ---------- */
 document.addEventListener("dragstart", e => {
