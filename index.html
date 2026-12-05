@@ -100,7 +100,7 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 .fr select,.fr input,.fr textarea{width:100%;box-sizing:border-box}
 .two2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:40;max-width:90%}
-@media(max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}#sb{flex-direction:row;align-items:center;overflow-x:auto;border-right:0;border-bottom:1px solid var(--ln);padding:10px}.pj{white-space:nowrap;width:auto}#np,.me,.sh{display:none}.fr{grid-template-columns:1fr}}
+@media(max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}#sb{flex-direction:row;align-items:center;overflow-x:auto;border-right:0;border-bottom:1px solid var(--ln);padding:10px}.pj{white-space:nowrap;width:auto}#np,#pq,.me,.sh{display:none}.fr{grid-template-columns:1fr}}
 #cmenu{position:fixed;z-index:45;min-width:170px;background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:4px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
 #cmenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:7px;cursor:pointer}
 #cmenu button:hover{background:var(--ac2)}
@@ -143,6 +143,9 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 .fc{display:flex;flex-direction:column;gap:5px;min-width:0}.fc>span{color:var(--mu);font-size:14px}
 .fc input,.fc select,.fc textarea{width:100%;box-sizing:border-box}
 @media(max-width:760px){.fr2{grid-template-columns:1fr}}
+#pq{width:100%;box-sizing:border-box;margin:4px 0 6px}
+.av[data-person]{cursor:pointer}.av[data-person]:hover{box-shadow:0 0 0 2px var(--ac)}
+.kp{border-left:4px solid var(--ln)}
 </style></head>
 <body>
 <section id="auth" class="hide">
@@ -165,7 +168,7 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 <aside id="panel" aria-label="Task details"></aside>
 <div id="toast" class="hide" role="status"></div>
 <div id="popup" class="hide" role="alertdialog" aria-modal="true" aria-label="Message"><div class="wc"><h1>Please check</h1><div id="popupMsg"></div><button class="btn p" id="popupOk" type="button">OK</button></div></div>
-<div id="cmenu" class="hide" role="menu"><button role="menuitem" data-cnew="task">Task</button><button role="menuitem" data-cnew="project">Project</button><button role="menuitem" data-cnew="team">Team</button><button role="menuitem" data-cnew="import">Import Task(CSV)</button></div>
+<div id="cmenu" class="hide" role="menu"><button role="menuitem" data-cnew="task">Task</button><button role="menuitem" data-cnew="project">Project</button><button role="menuitem" data-cnew="team">Team</button><button role="menuitem" data-cnew="import">Import from Asana (CSV)</button></div>
 <div id="dlg" class="hide" role="dialog" aria-label="Create"></div>
 <section id="welcome" class="hide" role="dialog" aria-label="Welcome"><div class="wc"><h1>Welcome to Tasklane</h1><div class="due">Create your account: choose your name and a password.</div><input id="wn" placeholder="Your name" aria-label="Your name"><input id="wp" type="password" placeholder="Password (min 6 characters)" autocomplete="new-password" aria-label="Password"><button class="btn p" id="wsave">Create my account</button></div></section>
 <section id="resetBox" class="hide" role="dialog" aria-label="Reset password" style="position:fixed;inset:0;background:var(--bg);z-index:70;display:grid;place-items:center"><div class="wc" style="width:min(360px,90%);background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:24px;display:grid;gap:10px"><h1 style="margin:0;color:var(--ac)">Reset password</h1><div class="due">Choose a new password for your Tasklane account.</div><input id="newPassword" type="password" placeholder="New password (min 6 characters)" autocomplete="new-password"><input id="confirmPassword" type="password" placeholder="Confirm new password" autocomplete="new-password"><button class="btn p" id="saveReset">Save new password</button></div></section>
@@ -193,7 +196,7 @@ const today = () => new Date().toLocaleDateString("en-CA");
 const fd = d => d ? new Date(d + "T00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "";
 const od = t => !t.done && t.due_date && t.due_date < today();
 const U = id => S.users.find(u => u.id === id);
-const av = id => { const u = U(id); return u ? `<span class="av" style="background:${esc(u.color)}" title="${esc(u.name)}">${esc(u.name[0].toUpperCase())}</span>` : `<span class="av e" title="Unassigned">+</span>`; };
+const av = id => { const u = U(id); return u ? `<span class="av" data-person="${esc(u.id)}" style="background:${esc(u.color)}" title="${esc(u.name)}: view progress">${esc(u.name[0].toUpperCase())}</span>` : `<span class="av e" title="Unassigned">+</span>`; };
 const secs = p => (p && Array.isArray(p.sections) && p.sections.length ? p.sections : ["To do"]);
 const secOf = (t, p) => (secs(p).includes(t.section) ? t.section : secs(p)[0]);
 const proj = () => S.projects.find(p => p.id === S.scope);
@@ -438,7 +441,7 @@ async function load() {
     if (r.data) S.projects.push(r.data);
     S.creating = false;
   }
-  if (!["mine", "inbox", "teams", "portfolio", "indep"].includes(S.scope) && !proj()) S.scope = S.projects[0] ? S.projects[0].id : "mine";
+  if (!["mine", "inbox", "teams", "portfolio", "indep", "people"].includes(S.scope) && !proj()) S.scope = S.projects[0] ? S.projects[0].id : "mine";
   render();
   if (!S.remShown) {
     S.remShown = true;
@@ -535,6 +538,58 @@ const tl = (L, p) => {
   }).join("");
   return `<div style="overflow-x:auto"><div style="position:relative;min-width:${LW + n * W}px"><div class="th" style="height:${HH}px"><b style="height:${HH}px"></b>${hd}</div>${rows}<div class="tl-today" style="left:${LW + dd(mn, td) * W + W / 2}px"></div><svg style="position:absolute;left:0;top:0;pointer-events:none" width="${LW + n * W}" height="${HH + T.length * H}"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="context-stroke"/></marker></defs>${svg}</svg></div><div class="lg">${[["g", "Completed"], ["r", "Delayed / overdue"], ["y", "In progress"], ["o", "Waiting on dependency"], ["n", "Not started"]].map(([k, l]) => `<span><i class="st-${k}"></i>${l} (${cnt[k]})</span>`).join("")}<span>◆ Milestone</span><span>Darker fill = progress</span><span>Grey arrow = dependency, red arrow = date clash</span><span>Red line = today</span></div>${L.length > T.length ? `<div class="due" style="margin-top:6px">${L.length - T.length} task(s) are not shown because they have no dates.</div>` : ""}</div>`;
 };
+/* ---------- project list in the sidebar ---------- */
+const projMeta = () => {                         // last activity and completion of every project
+  const act = {}, tot = {}, dn = {};
+  S.tasks.forEach(t => { if (t.parent_id) return; new Set([t.project_id, ...((S.tp && S.tp[t.id]) || [])].filter(Boolean)).forEach(id => { tot[id] = (tot[id] || 0) + 1; if (t.done) dn[id] = (dn[id] || 0) + 1; const a = String(t.updated_at || t.created_at || ""); if (a > (act[id] || "")) act[id] = a; }); });
+  return S.projects.map(p => ({ p, open: (tot[p.id] || 0) - (dn[p.id] || 0), last: act[p.id] || String(p.created_at || ""), done: (tot[p.id] || 0) > 0 && tot[p.id] === (dn[p.id] || 0) }));
+};
+const projList = () => {
+  const q = (S.projQ || "").trim().toLowerCase(), M = projMeta().sort((a, b) => a.last < b.last ? 1 : -1), LIM = 8;
+  const btn = m => `<button class="pj ${m.p.id === S.scope ? "on" : ""}" data-sc="${m.p.id}"><i${m.done ? ' style="background:#6b8e23"' : ""}></i>${esc(m.p.name)}<em>${m.done ? "✓" : m.open}</em></button>`;
+  if (q) { const L = M.filter(m => m.p.name.toLowerCase().includes(q)); return L.length ? L.map(btn).join("") : '<div class="due" style="padding:6px 10px">No project matches.</div>'; }
+  const on = M.filter(m => !m.done), dn = M.filter(m => m.done);
+  let show = S.allProj ? on : on.slice(0, LIM); const cur = on.find(m => m.p.id === S.scope); if (cur && !show.includes(cur)) show = [...show, cur];
+  const openDone = S.showDone || dn.some(m => m.p.id === S.scope);
+  return `<div class="sh" style="margin-top:6px">Ongoing (${on.length}) · latest first</div>` + show.map(btn).join("") +
+    (on.length > LIM ? `<button class="pj" data-projtoggle="all" style="color:var(--ac)">${S.allProj ? "Show less ▴" : "Show all " + on.length + " ▾"}</button>` : "") +
+    (dn.length ? `<button class="pj" data-projtoggle="done" style="color:var(--mu);margin-top:6px">${openDone ? "▾" : "▸"} Completed (${dn.length})</button>` + (openDone ? dn.map(btn).join("") : "") : "");
+};
+
+/* ---------- people and their progress ---------- */
+const taskState = t => {                         // g completed, r delayed, y in progress, o waiting on a dependency, n not started
+  if (t.done) return "g";
+  const p = S.projects.find(x => x.id === t.project_id), td = today(), s0 = t.start_date || t.due_date;
+  const prog = S.tasks.some(z => z.parent_id === t.id && z.done), started = !!s0 && s0 <= td, moved = !!p && secOf(t, p) !== secs(p)[0];
+  if (t.due_date && t.due_date < td) return "r";
+  if (started && !moved && !prog) return "r";
+  if (moved || prog) return "y";
+  return depsOf(t).some(d => !d.done) ? "o" : "n";
+};
+const STL = { g: ["Completed", "#6b8e23"], y: ["In progress", "#f2c200"], o: ["Waiting on dependency", "#ea7a1a"], r: ["Delayed / overdue", "#d64550"], n: ["Not started", "#8a97ad"] };
+const personTasks = id => S.tasks.filter(t => t.assignee_id === id && t.status !== "draft");
+const personStats = id => { const L = personTasks(id), c = { g: 0, y: 0, o: 0, r: 0, n: 0 }; L.forEach(t => c[taskState(t)]++); return { L, c, total: L.length, open: L.length - c.g, r: c.r, pct: L.length ? Math.round(c.g / L.length * 100) : 0 }; };
+const peopleCards = () => {
+  const q = (S.pq || "").trim().toLowerCase();
+  const P = S.users.filter(u => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)).map(u => ({ u, s: personStats(u.id) })).sort((a, b) => b.s.r - a.s.r || b.s.open - a.s.open || a.u.name.localeCompare(b.u.name));
+  return P.length ? `<div class="two" style="margin-top:0">${P.map(({ u, s }) => `<div class="pnl" style="cursor:pointer" data-person="${u.id}"><div style="display:flex;gap:10px;align-items:center">${av(u.id)}<div style="min-width:0"><b>${esc(u.name)}</b><div class="due">${esc(u.email)}</div></div></div><div class="pbar" style="margin:10px 0 6px"><i style="width:${s.pct}%;background:#6b8e23"></i></div><div class="due">${s.total} assigned · ${s.open} open · <span style="${s.r ? "color:var(--hi);font-weight:600" : ""}">${s.r} overdue</span> · ${s.c.g} done (${s.pct}%)</div></div>`).join("")}</div>` : '<div class="empty">No person matches.</div>';
+};
+const peopleView = () => `<input id="ppq" type="search" placeholder="Search a person by name or email" aria-label="Search people" autocomplete="off" value="${esc(S.pq || "")}" style="width:100%;box-sizing:border-box;margin-bottom:12px"><div class="due" style="margin-bottom:10px">Click a person to see everything assigned to them and how it is going. Sorted by overdue work first.</div><div id="ppl">${peopleCards()}</div>`;
+function openPerson(id) {
+  const u = U(id); if (!u) return; const s = personStats(id), td = today(), wk = addD(td, 7);
+  const tile = k => `<div class="tile kp" style="border-left-color:${STL[k][1]}"><b>${s.c[k]}</b><span>${STL[k][0]}</span></div>`;
+  const byP = {}; s.L.forEach(t => { const key = t.project_id || "none"; (byP[key] = byP[key] || { t: 0, d: 0 }).t++; if (t.done) byP[key].d++; });
+  const pj = Object.entries(byP).sort((a, b) => b[1].t - a[1].t).map(([k, v]) => { const p = S.projects.find(x => x.id === k); return `<div class="hb ${p ? "click" : ""}" ${p ? `data-sc="${p.id}"` : ""} style="grid-template-columns:150px 1fr 56px"><span>${p ? esc(p.name) : "Independent"}</span><div><i style="width:${Math.round(v.d / v.t * 100)}%;background:#6b8e23"></i></div><em>${v.d}/${v.t}</em></div>`; }).join("");
+  const order = { r: 0, y: 1, o: 2, n: 3, g: 4 }, T = [...s.L].sort((a, b) => order[taskState(a)] - order[taskState(b)] || String(a.due_date || "9999").localeCompare(String(b.due_date || "9999")));
+  const soon = s.L.filter(t => !t.done && t.due_date && t.due_date >= td && t.due_date <= wk).length;
+  $("#dlg").innerHTML = `<div class="wc" style="width:min(720px,94%)"><div style="display:flex;gap:12px;align-items:center">${av(id)}<div style="flex:1;min-width:0"><h1 style="margin:0">${esc(u.name)}</h1><div class="due">${esc(u.email)}</div></div><button class="btn" data-dclose>Close</button></div>
+    <div><b>${s.pct}%</b> of assigned work completed (${s.c.g} of ${s.total}) · ${soon} due in the next 7 days</div><div class="pbar"><i style="width:${s.pct}%;background:#6b8e23"></i></div>
+    <div class="tiles">${["g", "y", "o", "r", "n"].map(tile).join("")}</div>
+    ${pj ? `<h4>By project</h4>${pj}` : ""}
+    <h4>Tasks (${s.total})</h4>${T.slice(0, 30).map(row).join("") || '<div class="due">Nothing assigned yet.</div>'}${T.length > 30 ? `<div class="due">and ${T.length - 30} more. Use Export on a project to get the full list.</div>` : ""}
+    <div class="due" style="margin-top:8px">Shows the tasks you have access to.</div></div>`;
+  $("#dlg").classList.remove("hide");
+}
 const isIndep = t => !t.project_id && !(S.tp && S.tp[t.id] && S.tp[t.id].size);
 const indepView = () => {                      // tasks that belong to no project
   const q = S.q.toLowerCase(), L = S.tasks.filter(t => !t.parent_id && isIndep(t) && t.title.toLowerCase().includes(q));
@@ -633,7 +688,7 @@ const teamCard = (t, p) => {
   const isOpen = p ? true : S.openTeams.has(t.id);
   return `<div class="pnl"><h3>${esc(t.name)}${own ? ` <button class="btn" data-renteam="${t.id}" style="font-size:13px;padding:2px 8px">Rename</button> <button class="btn d" data-delteam="${t.id}" style="font-size:13px;padding:2px 8px">Delete</button>` : ""}</h3>
     <details class="tm" ${t.id ? `data-tdet="${t.id}"` : ""} ${isOpen ? "open" : ""}><summary>${ids.length} member${ids.length === 1 ? "" : "s"} <span style="display:inline-flex;gap:2px;vertical-align:middle;margin-left:6px">${ids.slice(0, 6).map(i => av(i)).join("")}</span>${ids.length > 6 ? " +" + (ids.length - 6) : ""}</summary>
-    ${ids.map(id => `<div class="row" style="cursor:default">${av(id)}<span class="ti">${esc(U(id).name)} <span class="due">${esc(U(id).email)}</span></span><span class="due">${open(id)} open</span>${own && id !== t.created_by && base.includes(id) ? `<button class="btn d" data-rmmem="${t.id}|${id}" aria-label="Remove ${esc(U(id).name)}">Remove</button>` : ""}</div>`).join("")}
+    ${ids.map(id => `<div class="row" style="cursor:default">${av(id)}<span class="ti">${esc(U(id).name)} <span class="due">${esc(U(id).email)}</span></span><span class="due">${open(id)} open</span><button class="btn" data-person="${id}" style="font-size:13px;padding:2px 8px">Progress</button>${own && id !== t.created_by && base.includes(id) ? `<button class="btn d" data-rmmem="${t.id}|${id}" aria-label="Remove ${esc(U(id).name)}">Remove</button>` : ""}</div>`).join("")}
     ${own ? `<div style="display:flex;gap:6px;margin-top:10px"><div style="flex:1;min-width:0"><select data-addsel="${t.id}" aria-label="Person to add"><option value="">Select a person to add…</option>${rest.map(u => `<option value="${u.id}">${esc(u.name)} · ${esc(u.email)}</option>`).join("")}</select></div><button class="btn p" data-addmem="${t.id}" type="button">Add to team</button></div>` : ""}</details></div>`;
 };
 const teamTab = p => {
@@ -784,6 +839,7 @@ async function doCreate(kind, btn) {
 }
 document.addEventListener("click", e => {
   const g = s => e.target.closest(s), m = $("#cmenu"); let x;
+  if ((x = g("[data-person]")) && !g(".dd")) { e.stopImmediatePropagation(); return openPerson(x.dataset.person); }   // click any avatar or Progress button
   if (e.target.id === "dlg") return closeDlg();
   if (g("#cr")) { const b = $("#cr").getBoundingClientRect(); m.style.left = Math.max(8, Math.min(b.left, innerWidth - 190)) + "px"; m.style.top = (b.bottom + 4) + "px"; return m.classList.toggle("hide"); }
   if ((x = g("[data-addpop]"))) return openCreate("task", { pid: (proj() || {}).id, section: x.dataset.addpop, mine: S.scope === "mine" });
@@ -801,15 +857,15 @@ document.addEventListener("keydown", e => {
 function render() {
   const p = proj(), mine = S.scope === "mine";
   $("#sb").innerHTML = `<div class="br">Tasklane</div><button class="btn p" id="cr" type="button" aria-haspopup="menu">＋ Create</button>
-    <div class="pjrow"><button class="pj ${mine ? "on" : ""}" data-sc="mine">✓ My tasks</button><button class="plus" data-cnew="task" data-cmine="1" aria-label="New task" title="New task">＋</button></div><button class="pj ${S.scope === "inbox" ? "on" : ""}" data-sc="inbox">✉ Inbox${(S.notifs.filter(n => !n.read).length + urgent()) ? `<em>${S.notifs.filter(n => !n.read).length + urgent()}</em>` : ""}</button><button class="pj ${S.scope === "teams" ? "on" : ""}" data-sc="teams">♧ Teams</button><button class="pj ${S.scope === "portfolio" ? "on" : ""}" data-sc="portfolio">▤ Portfolio</button><button class="pj ${S.scope === "indep" ? "on" : ""}" data-sc="indep">◌ Independent tasks</button><div class="sh pjrow" style="justify-content:space-between">Projects<button class="plus" data-cnew="project" aria-label="New project" title="New project">＋</button></div>` +
-    S.projects.map(x => `<button class="pj ${x.id === S.scope ? "on" : ""}" data-sc="${x.id}"><i></i>${esc(x.name)}<em>${S.tasks.filter(t => inP(t, x.id) && !t.parent_id && !t.done).length}</em></button>`).join("") +
+    <div class="pjrow"><button class="pj ${mine ? "on" : ""}" data-sc="mine">✓ My tasks</button><button class="plus" data-cnew="task" data-cmine="1" aria-label="New task" title="New task">＋</button></div><button class="pj ${S.scope === "inbox" ? "on" : ""}" data-sc="inbox">✉ Inbox${(S.notifs.filter(n => !n.read).length + urgent()) ? `<em>${S.notifs.filter(n => !n.read).length + urgent()}</em>` : ""}</button><button class="pj ${S.scope === "teams" ? "on" : ""}" data-sc="teams">♧ Teams</button><button class="pj ${S.scope === "portfolio" ? "on" : ""}" data-sc="portfolio">▤ Portfolio</button><button class="pj ${S.scope === "indep" ? "on" : ""}" data-sc="indep">◌ Independent tasks</button><button class="pj ${S.scope === "people" ? "on" : ""}" data-sc="people">◔ People &amp; progress</button><div class="sh pjrow" style="justify-content:space-between">Projects<button class="plus" data-cnew="project" aria-label="New project" title="New project">＋</button></div>` +
+    '<input id="pq" type="search" placeholder="Search projects" aria-label="Search projects" autocomplete="off" value="' + esc(S.projQ || "") + '"><div id="pjlist">' + projList() + "</div>" +
     `<div class="me">Signed in as ${esc(S.me.email)}<br><button class="btn" id="pwd" style="margin-top:6px">Reset password</button> <button class="btn" id="out" style="margin-top:6px">Sign out</button></div>`;
-  $("#title").textContent = mine ? "My tasks" : S.scope === "inbox" ? "Inbox" : S.scope === "teams" ? "Teams" : S.scope === "portfolio" ? "Portfolio" : S.scope === "indep" ? "Independent tasks" : p ? p.name : "";
+  $("#title").textContent = mine ? "My tasks" : S.scope === "inbox" ? "Inbox" : S.scope === "teams" ? "Teams" : S.scope === "portfolio" ? "Portfolio" : S.scope === "indep" ? "Independent tasks" : S.scope === "people" ? "People & progress" : p ? p.name : "";
   $("#tabs").innerHTML = (mine || p) ? (mine ? [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["files", "Files"]] : [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["time", "Timeline"], ["dash", "Dashboard"], ["team", "Team"], ["files", "Files"]]).map(([k, l]) => `<button class="${curView() === k ? "on" : ""}" data-view="${k}">${l}</button>`).join("") + '<button class="btn" id="expBtn" style="margin:4px 8px 4px auto">Export</button>' + (p && p.created_by === S.me.id ? '<button class="btn" id="renP" style="margin:4px 0">Rename project</button><button class="btn d" id="delP" style="margin:4px 0">Delete project</button>' : "") : "";
   const q = S.q.toLowerCase();
   const all = S.tasks.filter(t => !t.parent_id && t.title.toLowerCase().includes(q));
   let h;
-  if (S.scope === "inbox") h = inbox(); else if (S.scope === "teams") h = teamsView(); else if (S.scope === "portfolio") h = portfolio(); else if (S.scope === "indep") h = indepView(); else if (mine) {
+  if (S.scope === "inbox") h = inbox(); else if (S.scope === "teams") h = teamsView(); else if (S.scope === "portfolio") h = portfolio(); else if (S.scope === "indep") h = indepView(); else if (S.scope === "people") h = peopleView(); else if (mine) {
     const L = S.tasks.filter(t => t.assignee_id === S.me.id && t.title.toLowerCase().includes(q));   // includes subtasks assigned to me
     const mv = curView();
     h = mv === "board" ? myBoard(L) : mv === "cal" ? cal(L) : mv === "files" ? filesView(S.tasks.filter(t => t.assignee_id === S.me.id)) :
@@ -842,6 +898,7 @@ function crumbsHtml(t) {
     `<b title="${esc(t.title)}">${esc(t.title)}</b></nav>`;
 }
 function openP(id) {
+  $("#dlg").classList.add("hide");
   const t = S.tasks.find(x => x.id === id); if (!t) return;
   S.open = id;
   const p = S.projects.find(x => x.id === t.project_id);
@@ -1042,6 +1099,7 @@ document.addEventListener("click", async e => {
   if (g("#expBtn")) { const pj = proj(); return pj ? openExport(pj.name, S.tasks.filter(t => inP(t, pj.id) || (t.parent_id && (par => !!par && inP(par, pj.id))(S.tasks.find(x => x.id === t.parent_id))))) : openExport("My tasks", S.tasks.filter(t => t.assignee_id === S.me.id)); }
   if (g("#expOne")) { const t = S.tasks.find(a => a.id === S.open); return t && openExport(t.title, [t, ...S.tasks.filter(x => x.parent_id === t.id)]); }
   if ((x = g("[data-exp]"))) return doExport(x.dataset.exp);
+  if ((x = g("[data-projtoggle]"))) { if (x.dataset.projtoggle === "all") S.allProj = !S.allProj; else S.showDone = !S.showDone; $("#pjlist").innerHTML = projList(); return; }
   if (g("#upBtn")) return $("#fi").click();
   if (g("#addLink")) {
     const v = $("#lk").value.trim(); if (!/^https:\/\//.test(v)) return toast("Paste a link that starts with https://");
@@ -1095,7 +1153,7 @@ document.addEventListener("click", async e => {
     $("#cm").value = ""; return loadFeed();
   }
   if ((x = g("[data-view]"))) { S.view = x.dataset.view; if (S.view === "files") S.filesLoaded = false; return render(); }
-  if ((x = g("[data-sc]"))) { S.scope = x.dataset.sc; closeP(); return render(); }
+  if ((x = g("[data-sc]"))) { S.scope = x.dataset.sc; closeP(); closeDlg(); return render(); }
   if (g("[data-close]")) return closeP();
   if (g("#cmp")) { const t = S.tasks.find(a => a.id === S.open); await toggleDone(t); return openP(t.id); }
   if (g("#del")) {
@@ -1147,7 +1205,7 @@ document.addEventListener("keydown", async e => {
   }
 });
 
-document.addEventListener("input", e => { if (e.target.id === "impProj") impNote(); if (e.target.id === "cm") mention(); if (e.target.id === "q") { S.q = e.target.value; render(); $("#q").focus(); } });
+document.addEventListener("input", e => { if (e.target.id === "pq") { S.projQ = e.target.value; $("#pjlist").innerHTML = projList(); } if (e.target.id === "ppq") { S.pq = e.target.value; $("#ppl").innerHTML = peopleCards(); } if (e.target.id === "impProj") impNote(); if (e.target.id === "cm") mention(); if (e.target.id === "q") { S.q = e.target.value; render(); $("#q").focus(); } });
 
 /* ---------- board drag and drop ---------- */
 document.addEventListener("dragstart", e => {
