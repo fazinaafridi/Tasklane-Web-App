@@ -545,7 +545,7 @@ const projMeta = () => {                         // last activity and completion
   return S.projects.map(p => ({ p, open: (tot[p.id] || 0) - (dn[p.id] || 0), last: act[p.id] || String(p.created_at || ""), done: (tot[p.id] || 0) > 0 && tot[p.id] === (dn[p.id] || 0) }));
 };
 const projList = () => {
-  const q = (S.projQ || "").trim().toLowerCase(), M = projMeta().sort((a, b) => a.last < b.last ? 1 : -1), LIM = 8;
+  const q = (S.projQ || "").trim().toLowerCase(), M = projMeta().sort((a, b) => a.last < b.last ? 1 : -1), LIM = 5;
   const btn = m => `<button class="pj ${m.p.id === S.scope ? "on" : ""}" data-sc="${m.p.id}"><i${m.done ? ' style="background:#6b8e23"' : ""}></i>${esc(m.p.name)}<em>${m.done ? "✓" : m.open}</em></button>`;
   if (q) { const L = M.filter(m => m.p.name.toLowerCase().includes(q)); return L.length ? L.map(btn).join("") : '<div class="due" style="padding:6px 10px">No project matches.</div>'; }
   const on = M.filter(m => !m.done), dn = M.filter(m => m.done);
