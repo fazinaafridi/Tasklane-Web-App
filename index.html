@@ -143,28 +143,6 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 .fc{display:flex;flex-direction:column;gap:5px;min-width:0}.fc>span{color:var(--mu);font-size:14px}
 .fc input,.fc select,.fc textarea{width:100%;box-sizing:border-box}
 @media(max-width:760px){.fr2{grid-template-columns:1fr}}
-/* Compact create dialogs: keep the essentials visible and reveal secondary fields on demand */
-#dlg .wc.create-compact{width:min(560px,94%);padding:17px 19px;gap:8px;max-height:88vh;overflow:auto}
-#dlg .create-compact h1{font-size:19px;margin:0 0 2px}
-#dlg .create-compact input,#dlg .create-compact select,#dlg .create-compact textarea{font-size:13px;padding:6px 9px;border-radius:7px}
-#dlg .create-compact .fc{gap:4px}
-#dlg .create-compact .fc>span{font-size:12px;font-weight:600}
-#dlg .create-compact .fr2{gap:9px;margin:3px 0}
-#dlg .create-compact .pjchk{max-height:105px;overflow:auto;border:1px solid var(--ln);border-radius:7px;padding:5px 8px;font-size:12px}
-#dlg .create-compact .pjchk label{padding:2px 0}
-#dlg .create-compact .tm{margin:0}
-#dlg .create-compact .tm summary{font-size:12px;padding:5px 0}
-#dlg .create-compact .create-more{border-top:1px solid var(--ln);margin-top:2px;padding-top:5px}
-#dlg .create-compact .create-more summary{cursor:pointer;color:var(--ac);font-size:12px;font-weight:600;list-style:none}
-#dlg .create-compact .create-more summary::-webkit-details-marker{display:none}
-#dlg .create-compact .create-more summary:after{content:"＋";float:right}
-#dlg .create-compact .create-more[open] summary:after{content:"−"}
-#dlg .create-compact .inline-actions{margin:4px 0 0;justify-content:flex-end}
-#dlg .create-compact .btn{font-size:13px;padding:6px 11px}
-#dlg .create-compact textarea{min-height:58px}
-#dlg .create-compact .assignee-row{margin:0}
-@media(max-width:520px){#dlg .wc.create-compact{padding:14px;width:94%;gap:7px}#dlg .create-compact .fr2{gap:7px}}
-
 #pq{width:100%;box-sizing:border-box;margin:4px 0 6px}
 .av[data-person]{cursor:pointer}.av[data-person]:hover{box-shadow:0 0 0 2px var(--ac)}
 .kp{border-left:4px solid var(--ln)}
@@ -811,59 +789,26 @@ const closeDlg = () => $("#dlg").classList.add("hide");
 function openCreate(kind, o = {}) {
   $("#cmenu").classList.add("hide");
   if (kind === "import") return openImport();
-  if (kind === "team") { S.scope = "teams"; closeP(); render(); const i = $("#tn"); if (i) i.focus(); return; }
-  const mine = !!o.mine || S.scope === "mine", d = $("#dlg");
-  S.newSec = o.section || "";
-  const contextProject = S.projects.find(x => x.id === o.pid) || proj();
-  const defaultPid = (contextProject || S.projects[0] || {}).id || "";
-  const defaultTeam = (contextProject || {}).team_id || (S.teams[0] || {}).id || "";
-
+  if (kind === "team") { S.scope = "teams"; closeP(); render(); const i = $("#tn"); if (i) i.focus(); return; }   // team form lives on the Teams page
+  const mine = !!o.mine || S.scope === "mine", d = $("#dlg"); S.newSec = o.section || ""; const dteam = ((S.projects.find(x => x.id === o.pid)) || {}).team_id || "";
   d.innerHTML = kind === "project"
-    ? `<div class="wc create-compact">
-        <h1>New project</h1>
-        <div class="fc"><span>Project name</span><input id="dpn" placeholder="Enter a project name" aria-label="Project name"></div>
-        <div class="fr2">
-          <div class="fc"><span>Start date</span><input type="date" id="dps" value="${today()}" aria-label="Project start date"></div>
-          <div class="fc"><span>End date</span><input type="date" id="dpe" aria-label="Project end date"></div>
-        </div>
-        <div class="fc"><span>Team</span><select id="dpt" aria-label="Team"><option value="">No team: use assigned people</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === ((S.teams[0] || {}).id) ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
-        <details class="create-more">
-          <summary>More options</summary>
-          <div class="fc" style="margin-top:8px"><span>Project visibility</span><select id="dpv" aria-label="Project visibility"><option value="public">Public: everyone in the workspace</option><option value="team">Team: only the project team</option><option value="private">Private: only me and people assigned a task</option></select></div>
-          <div class="fc" style="margin-top:8px"><span>Or create a new team for this project</span><input id="dpnt" placeholder="New team name (optional)" aria-label="New team name"></div>
-          <div class="fc" style="margin-top:8px"><span>New team members</span><div class="pjchk">${S.users.filter(u => u.id !== S.me.id).map(u => `<label><input type="checkbox" data-dpmem="${u.id}">${esc(u.name)}</label>`).join("") || '<span class="due">No other people yet.</span>'}</div></div>
-        </details>
-        <div class="inline-actions"><button class="btn p" data-dgo="project">Create project</button><button class="btn" data-dclose>Cancel</button></div>
-      </div>`
-    : `<div class="wc create-compact">
-        <h1>New task</h1>
-        <div class="fc"><span>Task name</span><input id="dtn" placeholder="What needs to be done?" aria-label="Task name"></div>
-        <div class="fc assignee-row" style="margin-top:8px"><span>Assignee</span>${combo("dta", mine ? S.me.id : "")}</div>
-        <div class="fr2">
-          <div class="fc"><span>Start date</span><input type="date" id="dts" value="${today()}" aria-label="Start date"></div>
-          <div class="fc"><span>Due date</span><input type="date" id="dtd" value="${mine ? today() : ""}" aria-label="Due date"></div>
-        </div>
-        <details class="create-more">
-          <summary>More options</summary>
-          <div class="fr2" style="margin-top:8px">
-            <div class="fc"><span>Project</span><div class="pjchk">${S.projects.map(x => `<label><input type="checkbox" data-dpj="${x.id}" ${x.id === defaultPid ? "checked" : ""}>${esc(x.name)}</label>`).join("") || '<span class="due">No projects available.</span>'}</div></div>
-            <div class="fc"><span>Team</span><select id="dtt" aria-label="Team"><option value="">No team</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === defaultTeam ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
-          </div>
-          <div class="fc" style="margin-top:8px"><span>Type</span><select id="dty" aria-label="Type"><option value="task">Task</option><option value="milestone">Milestone</option><option value="event">Event</option></select></div>
-          <div class="fr2" style="margin-top:8px">
-            <div class="fc"><span>Priority</span><select id="dtpr" aria-label="Priority">${opts(PRIORITIES, "")}</select></div>
-            <div class="fc"><span>Dependency</span><div class="pjchk">${S.tasks.filter(x => !x.parent_id && (!defaultPid || inP(x, defaultPid))).slice(0, 300).map(x => `<label><input type="checkbox" data-ddep="${x.id}">${esc(x.title)}</label>`).join("") || '<span class="due">No tasks to depend on yet.</span>'}</div></div>
-          </div>
-          <div class="fc" style="margin-top:8px"><span>Visibility</span><select id="dtv" aria-label="Visibility"><option value="project" selected>Project: people connected to the project</option><option value="private">Private: only me</option><option value="shared">Shared: selected people</option><option value="team">Team: members of one team</option><option value="public">Public: everyone in the workspace</option></select></div>
-          <div class="fc" style="margin-top:8px"><span>Description</span><textarea id="dtde" rows="3" placeholder="Add a short description…" aria-label="Description"></textarea></div>
-        </details>
-        <div class="inline-actions"><button class="btn p" data-dgo="task">Create task</button><button class="btn" data-dclose>Cancel</button></div>
-      </div>`;
-  d.classList.remove("hide");
-  enhance(d);
-  d.querySelectorAll(".pjchk").forEach(enhMulti);
-  const first = d.querySelector("#dpn, #dtn");
-  if (first) first.focus();
+    ? `<div class="wc"><h1>New project</h1><input id="dpn" placeholder="Project name (must be unique)" aria-label="Project name">
+       <div class="fr2"><div class="fc"><span>Start date</span><input type="date" id="dps" value="${today()}" aria-label="Project start date"></div><div class="fc"><span>End date</span><input type="date" id="dpe" aria-label="Project end date"></div></div>
+       <div class="fr2"><div class="fc"><span>Visibility</span><select id="dpv" aria-label="Visibility"><option value="public">Public: everyone in the workspace</option><option value="team">Team: only the project team</option><option value="private">Private: only me and people assigned a task</option></select></div>
+         <div class="fc"><span>Existing team (optional)</span><select id="dpt" aria-label="Team"><option value="">No team: show the people assigned tasks</option>${S.teams.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></div></div>
+       <div class="fc"><span>Or create a new team for this project</span><input id="dpnt" placeholder="New team name (must be unique)" aria-label="New team name"></div>
+       <div class="fc" style="margin-top:10px"><span>New team members</span><div class="pjchk">${S.users.filter(u => u.id !== S.me.id).map(u => `<label><input type="checkbox" data-dpmem="${u.id}">${esc(u.name)}</label>`).join("") || '<span class="due">No other people yet.</span>'}</div></div>
+       <div class="inline-actions"><button class="btn p" data-dgo="project">Create project</button><button class="btn" data-dclose>Cancel</button></div></div>`
+    : `<div class="wc"><h1>New task</h1><input id="dtn" placeholder="Task name" aria-label="Task name">
+       <div class="fr2"><div class="fc"><span>Project</span><div class="pjchk">${S.projects.map(x => `<label><input type="checkbox" data-dpj="${x.id}" ${o.pid === x.id ? "checked" : ""}>${esc(x.name)}</label>`).join("")}</div></div>
+         <div class="fc"><span>Team</span><select id="dtt" aria-label="Team"><option value="">No team</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === dteam ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></div>
+       <div class="fr2"><div class="fc"><span>Start date</span><input type="date" id="dts" value="${today()}" aria-label="Start date"></div><div class="fc"><span>Due date</span><input type="date" id="dtd" value="${mine ? today() : ""}" aria-label="Due date"></div></div>
+       <div class="fr2"><div class="fc"><span>Assignee</span>${combo("dta", mine ? S.me.id : "")}</div><div class="fc"><span>Type</span><select id="dty" aria-label="Type"><option value="task">Task</option><option value="milestone">Milestone</option><option value="event">Event</option></select></div></div>
+       <div class="fr2"><div class="fc"><span>Dependency</span><div class="pjchk">${S.tasks.filter(x => !x.parent_id && (!o.pid || inP(x, o.pid))).slice(0, 300).map(x => `<label><input type="checkbox" data-ddep="${x.id}">${esc(x.title)}</label>`).join("") || '<span class="due">No tasks to depend on yet.</span>'}</div></div>
+         <div class="fc"><span>Priority</span><select id="dtpr" aria-label="Priority">${opts(PRIORITIES, "")}</select></div></div>
+       <div class="fc"><span>Description</span><textarea id="dtde" rows="3" placeholder="What is this task about?" aria-label="Description"></textarea></div>
+       <div class="inline-actions"><button class="btn p" data-dgo="task">Create task</button><button class="btn" data-dclose>Cancel</button></div></div>`;
+  d.classList.remove("hide"); enhance(d); d.querySelectorAll(".pjchk").forEach(enhMulti); d.querySelector("input").focus();
 }
 async function doCreate(kind, btn) {
   btn.disabled = true;
@@ -890,7 +835,7 @@ async function doCreate(kind, btn) {
     aid = await resolveAssignee(aid); if (aid === undefined) return;
     const pids = [...document.querySelectorAll("[data-dpj]:checked")].map(c => c.dataset.dpj), tid = $("#dtt").value || null;   // projects are optional
     const deps = [...document.querySelectorAll("[data-ddep]:checked")].map(c => c.dataset.ddep);
-    const r = await sb.from("tasks").insert({ project_id: pids[0] || null, team_id: tid, title, type: $("#dty").value, priority: $("#dtpr").value || null, description: $("#dtde").value.trim(), visibility: $("#dtv").value || "project", section: S.newSec || "", assignee_id: null, start_date: sd0, due_date: due, status: "draft" }).select().single();
+    const r = await sb.from("tasks").insert({ project_id: pids[0] || null, team_id: tid, title, type: $("#dty").value, priority: $("#dtpr").value || null, description: $("#dtde").value.trim(), section: S.newSec || "", assignee_id: null, start_date: sd0, due_date: due, status: "draft" }).select().single();
     if (r.error) return toast(r.error.message);
     S.tasks.push(r.data);
     if (pids.length > 1) { const m = await sb.from("task_projects").insert(pids.slice(1).map(project_id => ({ task_id: r.data.id, project_id }))); if (m.error) toast("Linked to the first project only: " + m.error.message); }
