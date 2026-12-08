@@ -210,16 +210,24 @@ async function toggleDone(t) {
   if (!t.done) { const d = depsOf(t).filter(x => !x.done); if (d.length) return toast("Blocked: finish " + d.map(x => '"' + x.title + '"').join(", ") + " first."); }
   return patch(t.id, { done: !t.done });
 }
-const combo = (id, sel) => { const u = U(sel); return `<div class="combo"><input type="hidden" id="${id}" value="${esc(sel || "")}"><input class="asq" data-for="${id}" autocomplete="off" placeholder="Type a name, or @ to search" aria-label="Search assignee" value="${esc(u ? u.name : "")}"><ul class="dd below" role="listbox" hidden></ul></div>`; };
+const combo = (id, sel) => { const u = U(sel); return `<div class="combo"><input type="hidden" id="${id}" value="${esc(sel || "")}"><input class="asq" data-for="${id}" autocomplete="off" placeholder="Type a name or @, or an email to invite" aria-label="Search assignee" value="${esc(u ? u.name : "")}"><ul class="dd below" role="listbox" hidden></ul></div>`; };
 function comboList(inp) {
   const q = inp.value.replace(/^@/, "").trim().toLowerCase(), d = inp.parentElement.querySelector("ul"), id = inp.dataset.for;
   const L = S.users.filter(u => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)).slice(0, 6);
   d.innerHTML = (q ? "" : `<li role="option" data-pickuser="" data-for="${id}">Unassigned</li>`) + L.map(u => `<li role="option" data-pickuser="${u.id}" data-for="${id}">${av(u.id)}<b>${esc(u.name)}</b><span>${esc(u.email)}</span></li>`).join("");
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(q) && !S.users.some(u => u.email.toLowerCase() === q)) d.innerHTML += `<li role="option" data-pickuser="invite:${esc(q)}" data-for="${id}">＋ Invite and assign <b>${esc(q)}</b><span>approved emails only</span></li>`;
   d.hidden = !d.innerHTML;
+}
+async function resolveAssignee(v) {            // "invite:email" -> create the account (if the email is on the approved list) and return the new person's id
+  if (!v || !v.startsWith("invite:")) return v || null;
+  const res = await sb.functions.invoke("invite-task-assignee", { body: { email: v.slice(7).toLowerCase() } });
+  if (res.error || !res.data || !res.data.user_id) { toast(res.error ? await fnErr(res.error) : "Could not add this person."); return undefined; }
+  if (!S.users.some(u => u.id === res.data.user_id)) { const pr = await sb.from("profiles").select("*").eq("id", res.data.user_id).maybeSingle(); if (pr.data) S.users.push(pr.data); }
+  return res.data.user_id;
 }
 function pickUser(li) {
   const id = li.dataset.for, uid = li.dataset.pickuser; $("#" + id).value = uid;
-  const inp = document.querySelector(`.asq[data-for="${id}"]`); inp.value = uid ? (U(uid) || {}).name : ""; li.parentElement.hidden = true;
+  const inp = document.querySelector(`.asq[data-for="${id}"]`); inp.value = uid ? (uid.startsWith("invite:") ? uid.slice(7) : (U(uid) || {}).name) : ""; li.parentElement.hidden = true;
 }
 
 /* ---------- auth ---------- */
@@ -545,7 +553,7 @@ const projMeta = () => {                         // last activity and completion
   return S.projects.map(p => ({ p, open: (tot[p.id] || 0) - (dn[p.id] || 0), last: act[p.id] || String(p.created_at || ""), done: (tot[p.id] || 0) > 0 && tot[p.id] === (dn[p.id] || 0) }));
 };
 const projList = () => {
-  const q = (S.projQ || "").trim().toLowerCase(), M = projMeta().sort((a, b) => a.last < b.last ? 1 : -1), LIM = 5;
+  const q = (S.projQ || "").trim().toLowerCase(), M = projMeta().sort((a, b) => a.last < b.last ? 1 : -1), LIM = 8;
   const btn = m => `<button class="pj ${m.p.id === S.scope ? "on" : ""}" data-sc="${m.p.id}"><i${m.done ? ' style="background:#6b8e23"' : ""}></i>${esc(m.p.name)}<em>${m.done ? "✓" : m.open}</em></button>`;
   if (q) { const L = M.filter(m => m.p.name.toLowerCase().includes(q)); return L.length ? L.map(btn).join("") : '<div class="due" style="padding:6px 10px">No project matches.</div>'; }
   const on = M.filter(m => !m.done), dn = M.filter(m => m.done);
@@ -822,8 +830,9 @@ async function doCreate(kind, btn) {
       S.scope = r.data.id; S.view = "list"; closeDlg(); closeP(); await load(); return toast("Project created.");
     }
     const title = $("#dtn").value.trim(); if (!title) return toast("Enter a task name.");
-    const aid = $("#dta").value, due = $("#dtd").value || null, sd0 = $("#dts").value || null;
+    let aid = $("#dta").value; const due = $("#dtd").value || null, sd0 = $("#dts").value || null;
     if (due && sd0 && due < sd0) return toast("The due date cannot be before the start date.");
+    aid = await resolveAssignee(aid); if (aid === undefined) return;
     const pids = [...document.querySelectorAll("[data-dpj]:checked")].map(c => c.dataset.dpj), tid = $("#dtt").value || null;   // projects are optional
     const deps = [...document.querySelectorAll("[data-ddep]:checked")].map(c => c.dataset.ddep);
     const r = await sb.from("tasks").insert({ project_id: pids[0] || null, team_id: tid, title, type: $("#dty").value, priority: $("#dtpr").value || null, description: $("#dtde").value.trim(), section: S.newSec || "", assignee_id: null, start_date: sd0, due_date: due, status: "draft" }).select().single();
@@ -952,11 +961,12 @@ document.addEventListener("click", async e => {
   if (g("#assignTask")) {
     const t = S.tasks.find(a => a.id === S.open); if (!t) return;
     const choice = $("#assigneeChoice");
-    const assignee_id = choice.value || null;
     const btn = $("#assignTask"); btn.disabled = true; btn.textContent = "Assigning…";
     try {
+      const assignee_id = await resolveAssignee(choice.value); if (assignee_id === undefined) return;
       const was = t.status === "draft" && assignee_id;    // the database turns a draft into a real task on first assignment
       await patch(t.id, { assignee_id });
+      { const ai = document.querySelector('.asq[data-for="assigneeChoice"]'), who = U(assignee_id); if (ai) ai.value = who ? who.name : ""; $("#assigneeChoice").value = assignee_id || ""; }   // show the name, not the typed email
       if (was) { t.status = "created"; render(); openP(t.id); }
       toast(was ? "Task created and assigned." : "Assignee updated.");
     }
