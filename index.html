@@ -761,7 +761,7 @@ const teamCard = (t, p) => {
 const teamTab = p => {
   const tm = S.teams.find(t => t.id === p.team_id) || { name: "Project team (people assigned tasks)", team_members: [], created_by: null }, vis = { public: "Public", team: "Team only", private: "Private" }[p.visibility] || "Public";
   const owner = p.created_by === S.me.id
-    ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="due">Project owner</span><div style="min-width:230px"><select id="ownProjSel" aria-label="New project owner">${S.users.map(u => `<option value="${u.id}" ${u.id === p.created_by ? "selected" : ""}>${esc(u.name)}${u.id === p.created_by ? " (current owner)" : ""}</option>`).join("")}</select></div><button class="btn" id="ownProjGo" data-pid="${p.id}" type="button">Transfer ownership</button></div>`
+    ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="due">Project owner</span><div style="min-width:230px"><select id="ownProjSel" aria-label="New project owner">${S.users.map(u => `<option value="${u.id}" ${u.id === p.created_by ? "selected" : ""}>${esc(u.name)}${u.id === p.created_by ? " (current owner)" : ""}</option>`).join("")}</select></div><button class="btn" id="ownProjGo" data-pid="${p.id}" type="button">Transfer ownership</button></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="due">Change project visibility</span><select id="projectVisibilitySelect" aria-label="Project visibility"><option value="public" ${p.visibility === "public" ? "selected" : ""}>Public</option><option value="team" ${p.visibility === "team" ? "selected" : ""}>Team</option><option value="private" ${p.visibility === "private" ? "selected" : ""}>Private</option></select><button class="btn p" id="saveProjectVisibility" data-pid="${p.id}" type="button">Save visibility</button></div>`
     : `<div class="due" style="margin-bottom:10px">Project owner: ${esc((U(p.created_by) || {}).name || "Unknown")}</div>`;
   return owner + `<div class="due" style="margin-bottom:10px">Visibility: ${vis}${p.start_date || p.end_date ? " · " + (p.start_date ? fd(p.start_date) : "?") + " to " + (p.end_date ? fd(p.end_date) : "?") : ""}. The team is everyone in the project team plus everyone assigned a task in this project.</div><div class="two" style="margin-top:0">${teamCard(tm, p)}</div>`;
 };
@@ -1202,6 +1202,28 @@ document.addEventListener("click", async e => {
     if (!confirm("Transfer ownership of this task to " + ((U(nid) || {}).name || "this person") + "? You will no longer be able to delete it or change who it is shared with.")) return;
     const r = await sb.from("tasks").update({ created_by: nid }).eq("id", t.id); if (r.error) return toast(r.error.message);
     await load(); if (S.tasks.some(a => a.id === t.id)) openP(t.id); else closeP(); return toast("Ownership transferred.");
+  }
+  if (g("#saveProjectVisibility")) {
+    const pid = $("#saveProjectVisibility").dataset.pid;
+    const pj = S.projects.find(a => a.id === pid);
+    if (!pj) return toast("Project not found. Please refresh and try again.");
+    if (pj.created_by !== S.me.id) return toast("Only the project creator can change project visibility.");
+
+    const visibility = $("#projectVisibilitySelect").value;
+    if (!["public", "team", "private"].includes(visibility))
+      return toast("Please select a valid project visibility.");
+    if (visibility === "team" && !pj.team_id)
+      return toast("Assign a team to this project before selecting Team visibility.");
+    if (visibility === pj.visibility)
+      return toast("Project visibility is already set to this option.");
+
+    const r = await sb.from("projects").update({ visibility }).eq("id", pid).select("id, visibility").maybeSingle();
+    if (r.error) return toast("Could not update project visibility: " + r.error.message);
+    if (!r.data) return toast("No project was updated. Please check your Supabase project UPDATE policy.");
+
+    pj.visibility = r.data.visibility;
+    render();
+    return toast("Project visibility updated successfully.");
   }
   if (g("#ownProjGo")) {
     const pid = $("#ownProjGo").dataset.pid, pj = S.projects.find(a => a.id === pid), nid = $("#ownProjSel").value;
