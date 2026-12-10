@@ -28,7 +28,7 @@ input,select,textarea{background:var(--sf);border:1px solid var(--ln);border-rad
 .member-options{max-height:190px;overflow:auto;border:1px solid var(--ln);border-radius:8px;padding:6px 10px;margin-top:5px;background:var(--sf)}
 .member-options label{display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer}
 .member-options input{width:auto!important;margin:0!important}
-.app{display:grid;grid-template-columns:250px 1fr;height:100%}
+.app{display:grid;grid-template-columns:250px 1fr;grid-template-rows:minmax(0,1fr);height:100%;overflow:hidden}
 #sb{background:var(--sf);border-right:1px solid var(--ln);padding:18px 12px;display:flex;flex-direction:column;gap:4px;overflow:auto}
 .br{font-weight:700;font-size:21px;letter-spacing:-.03em;color:var(--ac);margin:0 6px 10px}
 .sh{font-size:13px;color:var(--mu);margin:14px 8px 4px}
@@ -36,8 +36,8 @@ input,select,textarea{background:var(--sf);border:1px solid var(--ln);border-rad
 .pj i{width:8px;height:8px;border-radius:50%;background:var(--ac);flex:none}
 .pj em{margin-left:auto;font-style:normal;color:var(--mu)}
 .pj.on{background:var(--ac2);font-weight:600}
-.me{margin-top:auto;color:var(--mu);font-size:13px;word-break:break-all;padding:8px}
-main{display:flex;flex-direction:column;min-width:0;height:100%}
+.me{margin-top:auto;color:var(--mu);font-size:13px;word-break:break-all;padding:8px;position:sticky;bottom:0;background:var(--sf);border-top:1px solid var(--ln)}
+main{display:flex;flex-direction:column;min-width:0;height:100%;min-height:0;overflow:hidden}
 header{padding:14px 22px;background:var(--sf);border-bottom:1px solid var(--ln);display:flex;gap:12px;align-items:center}
 h1#title{font-size:21px;margin:0;letter-spacing:-.02em}
 header input{margin-left:auto}
@@ -46,7 +46,7 @@ header input{margin-left:auto}
 .row{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--sf);border:1px solid var(--ln);border-radius:8px;margin-bottom:4px;cursor:pointer}
 .row:hover{border-color:var(--ac)}
 .ti{flex:1;min-width:0}
-.dn{color:var(--mu)}.dn::before{content:"✓ ";color:#6b8e23;font-weight:700}
+.dn{color:var(--mu)}
 .ck{width:20px;height:20px;border-radius:50%;border:2px solid var(--mu);background:none;cursor:pointer;flex:none;padding:0;display:inline-grid;place-items:center;color:#fff;font-size:13px;line-height:1}
 .ck.on{background:#6b8e23;border-color:#6b8e23}.ck.on::after{content:"✓";font-weight:700}
 #cmp.p{background:#6b8e23;border-color:#6b8e23}
@@ -75,7 +75,7 @@ header input{margin-left:auto}
 .cd{min-height:96px;padding:4px;border-right:1px solid var(--ln);border-bottom:1px solid var(--ln);background:var(--sf);overflow:hidden}
 .cd.oth{background:var(--bg);color:var(--mu)}.cd.tdy .dn2{background:var(--ac);color:#fff}
 .dn2{display:inline-grid;place-items:center;min-width:22px;height:22px;border-radius:11px;font-size:13px}
-.ci{font-size:13px;border-radius:5px;padding:1px 6px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:var(--ln)}.ci.x{opacity:.8;color:#6b8e23}.ci.x::before{content:"✓ ";font-weight:700}
+.ci{font-size:13px;border-radius:5px;padding:1px 6px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;background:var(--ln)}.ci.x{opacity:.8}
 .th{display:flex}.th>b,.tn{width:170px;flex:none;padding:6px 8px 6px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;box-sizing:border-box;height:34px;line-height:22px}
 .th i{flex:none;text-align:center;font-style:normal;font-size:12px;color:var(--mu);padding:4px 0;border-left:1px solid var(--ln)}
 .tk{position:relative;height:34px;border-bottom:1px solid var(--ln)}
@@ -236,13 +236,17 @@ const lock = t => canDone(t) ? "" : ' disabled title="Only the assignee or the c
 const depsOf = t => [...((S.td && S.td[t.id]) || [])].map(id => S.tasks.find(x => x.id === id)).filter(Boolean);
 const dependsOn = (id, target, seen = new Set()) => { if (id === target) return true; if (seen.has(id)) return false; seen.add(id); return [...((S.td && S.td[id]) || [])].some(d => dependsOn(d, target, seen)); };
 const doneBusy = new Set();
+const doneSecOf = p => { const L = secs(p); return L.find(x => /^(done|completed?|closed|finished)$/i.test(x.trim())) || (L.length > 1 ? L[L.length - 1] : null); };
+const reopenSecOf = p => { const L = secs(p); return L.find(x => /progress|doing|working|review/i.test(x)) || L[0]; };
 async function toggleDone(t) {
   if (!canDone(t)) return toast("Only the assignee or the creator can complete this task.");
   if (doneBusy.has(t.id)) return;                                         // ignore repeated clicks while the change is being saved
   if (t.done) { if (!confirm("This task is already completed. Mark it as incomplete?")) return; }
   else { const d = depsOf(t).filter(x => !x.done); if (d.length) return toast("Blocked: finish " + d.map(x => '"' + x.title + '"').join(", ") + " first."); }
+  const f = { done: !t.done }, pj = S.projects.find(x => x.id === t.project_id), ds = pj && !t.parent_id ? doneSecOf(pj) : null;
+  if (ds) { if (!t.done) f.section = ds; else if (secOf(t, pj) === ds) f.section = reopenSecOf(pj); }      // board follows completion
   doneBusy.add(t.id);
-  try { return await patch(t.id, { done: !t.done }); } finally { setTimeout(() => doneBusy.delete(t.id), 1500); }
+  try { return await patch(t.id, f); } finally { setTimeout(() => doneBusy.delete(t.id), 1500); }
 }
 const combo = (id, sel) => { const u = U(sel); return `<div class="combo"><input type="hidden" id="${id}" value="${esc(sel || "")}"><input class="asq" data-for="${id}" autocomplete="off" placeholder="Type a name or @, or an email to invite" aria-label="Search assignee" value="${esc(u ? u.name : "")}"><ul class="dd below" role="listbox" hidden></ul></div>`; };
 function comboList(inp) {
@@ -320,12 +324,12 @@ function enhMulti(box) {
   w.innerHTML = '<input class="sq sq1" autocomplete="off" aria-label="Search and select"><ul class="dd below" role="listbox" hidden></ul>';
   box.after(w); const i = w.children[0], ul = w.children[1];
   const items = () => [...box.querySelectorAll("label")].map(l => ({ cb: l.querySelector("input"), t: l.textContent.trim() }));
-  const sum = () => { const on = items().filter(x => x.cb.checked).map(x => x.t); return on.length > 2 ? on[0] + " +" + (on.length - 1) + " more" : on.join(", "); };   // one line: never grows the row
+  const names = () => items().filter(x => x.cb.checked).map(x => x.t), sum = () => (names().length ? names().length + " selected" : "");   // one line: never grows the row
   const list = q => { ul.innerHTML = items().map((x, k) => ({ x, k })).filter(o => !q || o.x.t.toLowerCase().includes(q)).slice(0, 80).map(o => `<li role="option" data-k="${o.k}" style="${o.x.cb.disabled ? "opacity:.6" : ""}">${o.x.cb.checked ? "✓ " : "&nbsp;&nbsp;&nbsp;"}${esc(o.x.t)}</li>`).join("") || "<li>No match</li>"; ul.hidden = false; };
-  i.placeholder = "Select…"; i.value = sum();
+  i.placeholder = "Select…"; i.value = sum(); i.title = names().join(", ");
   i.addEventListener("focus", () => { i.value = ""; i.placeholder = sum() || "Search…"; list(""); });
   i.addEventListener("input", () => list(i.value.trim().toLowerCase()));
-  i.addEventListener("blur", () => { ul.hidden = true; i.placeholder = "Select…"; i.value = sum(); });
+  i.addEventListener("blur", () => { ul.hidden = true; i.placeholder = "Select…"; i.value = sum(); i.title = names().join(", "); });
   i.addEventListener("keydown", ev => {
     if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); const li = ul.querySelector("[data-k]"); if (li) li.click(); }
     if (ev.key === "Escape" && !ul.hidden) { ev.stopPropagation(); i.blur(); }
@@ -476,7 +480,7 @@ async function load() {
   ]);
   const err = p.error || u.error || t.error;
   if (err) return toast("Could not load: " + err.message);
-  S.projects = p.data; S.users = u.data; S.tasks = t.data; S.notifs = nt.data || []; S.teams = tm.data || [];
+  S.ctx = null; S.projects = p.data; S.users = u.data; S.tasks = t.data; S.notifs = nt.data || []; S.teams = tm.data || [];
   S.tp = {}; (tp.data || []).forEach(r => (S.tp[r.task_id] = S.tp[r.task_id] || new Set()).add(r.project_id));
   S.td = {}; if (td.error) S.tasks.forEach(x => x.dep_id && (S.td[x.id] = new Set([x.dep_id]))); else (td.data || []).forEach(r => (S.td[r.task_id] = S.td[r.task_id] || new Set()).add(r.dep_id));   // many dependencies per task
   if (!S.projects.length && !S.creating) {      // guard: only one load may create the default project
@@ -504,9 +508,11 @@ async function addTask(title, section) {
   S.tasks.push(r.data); render();
 }
 
+let rsT, lfT; const renderSoon = () => { clearTimeout(rsT); rsT = setTimeout(render, 150); }, loadFeedSoon = () => { clearTimeout(lfT); lfT = setTimeout(loadFeed, 300); };
+const FIELD = { title: "Name", start_date: "Start date", due_date: "Due date", priority: "Priority", team_id: "Team", type: "Type", section: "Section", visibility: "Visibility", description: "Description", points: "Points", early_bonus: "Early bonus", late_penalty: "Late penalty", assignee_id: "Assignee" };
 async function patch(id, fields) {
   const t = S.tasks.find(x => x.id === id); if (!t) return;
-  const old = { ...t }; Object.assign(t, fields); render();
+  const old = { ...t }; Object.assign(t, fields); S.ctx = null; renderSoon();
   const r = await sb.from("tasks").update(fields).eq("id", id);
   if (r.error) { Object.assign(t, old); render(); toast(r.error.message); return false; }
   return true;
@@ -612,16 +618,32 @@ const taskState = t => {                         // g completed, r delayed, y in
   return depsOf(t).some(d => !d.done) ? "o" : "n";
 };
 const STL = { g: ["Completed", "#6b8e23"], y: ["In progress", "#f2c200"], o: ["Waiting on dependency", "#ea7a1a"], r: ["Delayed / overdue", "#d64550"], n: ["Not started", "#8a97ad"] };
+const dayN = x => Math.round(new Date(String(x).slice(0, 10) + "T00:00").getTime() / 864e5);
+const taskDelta = t => { const c = t.completed_at || t.updated_at; return t.done && t.due_date && c ? dayN(t.due_date) - dayN(new Date(c).toLocaleDateString("en-CA")) : null; };   // + days early, - days late
+const taskScore = t => { if (!t.done || t.points == null) return null; const d = taskDelta(t) || 0; return Math.max(0, +t.points + (d > 0 ? (+t.early_bonus || 0) * d : (+t.late_penalty || 0) * d)); };
+const personPerf = id => { const o = { n: 0, pts: 0, base: 0, early: 0, ontime: 0, late: 0 }; S.tasks.filter(t => t.assignee_id === id).forEach(t => { const sc = taskScore(t); if (sc == null) return; const d = taskDelta(t) || 0; o.n++; o.pts += sc; o.base += +t.points; if (d > 0) o.early++; else if (d < 0) o.late++; else o.ontime++; }); return o; };
+const perfBlock = id => { const o = personPerf(id); return `<h4>Performance points</h4>` + (o.n ? `<div><b>${o.pts}</b> points from ${o.n} completed task${o.n === 1 ? "" : "s"} (base ${o.base}) · ${o.early} early · ${o.ontime} on time · ${o.late} late</div>` : '<div class="due">No completed tasks with points yet.</div>'); };
 const personTasks = id => S.tasks.filter(t => t.assignee_id === id && t.status !== "draft");
 const personStats = id => { const L = personTasks(id), c = { g: 0, y: 0, o: 0, r: 0, n: 0 }; L.forEach(t => c[taskState(t)]++); return { L, c, total: L.length, open: L.length - c.g, r: c.r, pct: L.length ? Math.round(c.g / L.length * 100) : 0 }; };
+const myCtx = id => {                           // the projects and teams a person belongs to (as far as you can see)
+  S.ctx = S.ctx || {}; if (S.ctx[id]) return S.ctx[id];
+  const pr = new Set(), tm = new Set();
+  S.projects.forEach(p => { if (p.created_by === id) pr.add(p.id); });
+  S.teams.forEach(t => { if (t.created_by === id || (t.team_members || []).some(m => m.user_id === id)) tm.add(t.id); });
+  S.tasks.forEach(t => { if (t.assignee_id === id) [t.project_id, ...((S.tp && S.tp[t.id]) || [])].filter(Boolean).forEach(x => pr.add(x)); });
+  S.projects.forEach(p => { if (p.team_id && tm.has(p.team_id)) pr.add(p.id); });
+  return (S.ctx[id] = { pr, tm });
+};
+const inAnyGroup = () => { const c = myCtx(S.me.id); return c.pr.size > 0 || c.tm.size > 0; };
+const canSeePerson = id => { if (id === S.me.id) return true; const a = myCtx(S.me.id), b = myCtx(id); return [...a.pr].some(x => b.pr.has(x)) || [...a.tm].some(x => b.tm.has(x)); };
 const peopleCards = () => {
   const q = (S.pq || "").trim().toLowerCase();
-  const P = S.users.filter(u => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)).map(u => ({ u, s: personStats(u.id) })).sort((a, b) => b.s.r - a.s.r || b.s.open - a.s.open || a.u.name.localeCompare(b.u.name));
-  return P.length ? `<div class="two" style="margin-top:0">${P.map(({ u, s }) => `<div class="pnl" style="cursor:pointer" data-person="${u.id}"><div style="display:flex;gap:10px;align-items:center">${av(u.id)}<div style="min-width:0"><b>${esc(u.name)}</b><div class="due">${esc(u.email)}</div></div></div><div class="pbar" style="margin:10px 0 6px"><i style="width:${s.pct}%;background:#6b8e23"></i></div><div class="due">${s.total} assigned · ${s.open} open · <span style="${s.r ? "color:var(--hi);font-weight:600" : ""}">${s.r} overdue</span> · ${s.c.g} done (${s.pct}%)</div></div>`).join("")}</div>` : '<div class="empty">No person matches.</div>';
+  const P = S.users.filter(u => canSeePerson(u.id)).filter(u => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)).map(u => ({ u, s: personStats(u.id) })).sort((a, b) => b.s.r - a.s.r || b.s.open - a.s.open || a.u.name.localeCompare(b.u.name));
+  return P.length ? `<div class="two" style="margin-top:0">${P.map(({ u, s }) => `<div class="pnl" style="cursor:pointer" data-person="${u.id}"><div style="display:flex;gap:10px;align-items:center">${av(u.id)}<div style="min-width:0"><b>${esc(u.name)}</b><div class="due">${esc(u.email)}</div></div></div><div class="pbar" style="margin:10px 0 6px"><i style="width:${s.pct}%;background:#6b8e23"></i></div><div class="due">${s.total} assigned · ${s.open} open · <span style="${s.r ? "color:var(--hi);font-weight:600" : ""}">${s.r} overdue</span> · ${s.c.g} done (${s.pct}%)${personPerf(u.id).n ? " · ★ " + personPerf(u.id).pts + " pts" : ""}</div></div>`).join("")}</div>` : '<div class="empty">No person matches.</div>';
 };
-const peopleView = () => `<input id="ppq" type="search" placeholder="Search a person by name or email" aria-label="Search people" autocomplete="off" value="${esc(S.pq || "")}" style="width:100%;box-sizing:border-box;margin-bottom:12px"><div class="due" style="margin-bottom:10px">Click a person to see everything assigned to them and how it is going. Sorted by overdue work first.</div><div id="ppl">${peopleCards()}</div>`;
+const peopleView = () => !inAnyGroup() ? '<div class="empty">You are not part of any project or team yet, so there are no people to show.</div>' : `<input id="ppq" type="search" placeholder="Search a person by name or email" aria-label="Search people" autocomplete="off" value="${esc(S.pq || "")}" style="width:100%;box-sizing:border-box;margin-bottom:12px"><div class="due" style="margin-bottom:10px">Shows people who share a project or team with you. Click a person to see everything assigned to them and how it is going. Overdue work first.</div><div id="ppl">${peopleCards()}</div>`;
 function openPerson(id) {
-  const u = U(id); if (!u) return; const s = personStats(id), td = today(), wk = addD(td, 7);
+  const u = U(id); if (!u) return; if (!canSeePerson(id)) return toast("You do not have permission to view this person's progress. You can only see people who share a project or team with you."); const s = personStats(id), td = today(), wk = addD(td, 7);
   const tile = k => `<div class="tile kp" style="border-left-color:${STL[k][1]}"><b>${s.c[k]}</b><span>${STL[k][0]}</span></div>`;
   const byP = {}; s.L.forEach(t => { const key = t.project_id || "none"; (byP[key] = byP[key] || { t: 0, d: 0 }).t++; if (t.done) byP[key].d++; });
   const pj = Object.entries(byP).sort((a, b) => b[1].t - a[1].t).map(([k, v]) => { const p = S.projects.find(x => x.id === k); return `<div class="hb ${p ? "click" : ""}" ${p ? `data-sc="${p.id}"` : ""} style="grid-template-columns:150px 1fr 56px"><span>${p ? esc(p.name) : "Independent"}</span><div><i style="width:${Math.round(v.d / v.t * 100)}%;background:#6b8e23"></i></div><em>${v.d}/${v.t}</em></div>`; }).join("");
@@ -631,7 +653,7 @@ function openPerson(id) {
     <div><b>${s.pct}%</b> of assigned work completed (${s.c.g} of ${s.total}) · ${soon} due in the next 7 days</div><div class="pbar"><i style="width:${s.pct}%;background:#6b8e23"></i></div>
     <div class="tiles">${["g", "y", "o", "r", "n"].map(tile).join("")}</div>
     ${pj ? `<h4>By project</h4>${pj}` : ""}
-    <h4>Tasks (${s.total})</h4>${T.slice(0, 30).map(row).join("") || '<div class="due">Nothing assigned yet.</div>'}${T.length > 30 ? `<div class="due">and ${T.length - 30} more. Use Export on a project to get the full list.</div>` : ""}
+    ${perfBlock(id)}<h4>Tasks (${s.total})</h4>${T.slice(0, 30).map(row).join("") || '<div class="due">Nothing assigned yet.</div>'}${T.length > 30 ? `<div class="due">and ${T.length - 30} more. Use Export on a project to get the full list.</div>` : ""}
     <div class="due" style="margin-top:8px">Shows the tasks you have access to.</div></div>`;
   $("#dlg").classList.remove("hide");
 }
@@ -758,26 +780,26 @@ async function sideChange(el) {
   }
   if (el.dataset.share) {
     r = el.checked ? await sb.from("task_shares").insert({ task_id: S.open, user_id: el.dataset.share }) : await sb.from("task_shares").delete().eq("task_id", S.open).eq("user_id", el.dataset.share);
-    if (r.error) { toast(r.error.message); el.checked = !el.checked; } return;
+    if (r.error) { toast(r.error.message); el.checked = !el.checked; } else toast("Saved ✓ Sharing updated"); return;
   }
   if (el.dataset.collab) {
     const uid = el.dataset.collab, task = S.tasks.find(a => a.id === S.open);
     r = el.checked ? await sb.from("task_collaborators").insert({ task_id: S.open, user_id: uid }) : await sb.from("task_collaborators").delete().eq("task_id", S.open).eq("user_id", uid);
     if (r.error) { toast(r.error.message); el.checked = !el.checked; return; }
-    return loadSide();
+    toast("Saved ✓ Collaborators updated"); return loadSide();
   }
   if (el.dataset.tproj) {
     const id = S.open, pid = el.dataset.tproj;
     r = el.checked ? await sb.from("task_projects").insert({ task_id: id, project_id: pid }) : await sb.from("task_projects").delete().eq("task_id", id).eq("project_id", pid);
     if (r.error) { toast(r.error.message); el.checked = !el.checked; return; }
-    (S.tp[id] = S.tp[id] || new Set())[el.checked ? "add" : "delete"](pid); render(); return loadFeed();
+    (S.tp[id] = S.tp[id] || new Set())[el.checked ? "add" : "delete"](pid); S.ctx = null; renderSoon(); toast("Saved ✓ Projects updated"); return loadFeedSoon();
   }
   if (el.dataset.tdep) {
     const id = S.open, d = el.dataset.tdep;
     if (el.checked && dependsOn(d, id)) { toast("That would create a circular dependency."); return openP(id); }
     r = el.checked ? await sb.from("task_deps").insert({ task_id: id, dep_id: d }) : await sb.from("task_deps").delete().eq("task_id", id).eq("dep_id", d);
     if (r.error) { toast(r.error.message); return openP(id); }
-    (S.td[id] = S.td[id] || new Set())[el.checked ? "add" : "delete"](d); render(); return loadFeed();
+    (S.td[id] = S.td[id] || new Set())[el.checked ? "add" : "delete"](d); renderSoon(); toast("Saved ✓ Dependencies updated"); return loadFeedSoon();
   }
   if (el.id === "fi") { for (const f of el.files) await upload(f); el.value = ""; }
 }
@@ -862,6 +884,9 @@ function openCreate(kind, o = {}) {
          <div class="fc"><span>Visibility</span><select id="dtvis" aria-label="Task visibility"><option value="project" selected>Project · people connected to the project</option><option value="private">Private · only me</option><option value="shared">Shared · selected people</option><option value="team">Team · members of the selected team</option><option value="public">Public · everyone in the workspace</option></select></div>
          <div class="fc hide" id="dtshareRow"><span>Share with · access</span><div class="pjchk">${S.users.filter(u => u.id !== S.me.id).map(u => `<label><input type="checkbox" data-dshare="${u.id}">${esc(u.name)} · ${esc(u.email)}</label>`).join("") || '<span class="due">No other registered members yet.</span>'}</div></div>
          <div class="fc"><span>Priority</span><select id="dtpr" aria-label="Priority">${opts(PRIORITIES, "Medium")}</select></div>
+       <div class="due" style="margin-top:6px">Performance points: given when the task is completed, plus a bonus per day early or minus a penalty per day late.</div>
+         <div class="fr2"><div class="fc"><span>Points on completion</span><input type="number" id="dpts" min="0" step="1" placeholder="e.g. 10"></div><div class="fc"><span>Bonus per day early</span><input type="number" id="dbon" min="0" step="0.5" placeholder="e.g. 1"></div></div>
+         <div class="fc"><span>Penalty per day late</span><input type="number" id="dpen" min="0" step="0.5" placeholder="e.g. 2"></div>
        </div></details>
        <div class="inline-actions"><button class="btn p" data-dgo="task">Create task</button><button class="btn" data-dclose>Cancel</button></div></div>`;
   d.classList.remove("hide"); enhance(d); d.querySelectorAll(".pjchk").forEach(enhMulti); d.querySelector("input").focus();
@@ -890,12 +915,13 @@ async function doCreate(kind, btn) {
     if (due && sd0 && due < sd0) return toast("The due date cannot be before the start date.");
     aid = await resolveAssignee(aid); if (aid === undefined) return;
     const pids = [...document.querySelectorAll("[data-dpj]:checked")].map(c => c.dataset.dpj), tid = $("#dtt").value || null;   // projects are optional
-    const deps = [...document.querySelectorAll("[data-ddep]:checked")].map(c => c.dataset.ddep);
+    const deps = [...document.querySelectorAll("[data-ddep]:checked")].map(c => c.dataset.ddep), perf = {};
+    [["points", "#dpts"], ["early_bonus", "#dbon"], ["late_penalty", "#dpen"]].forEach(([k, id]) => { const v = $(id).value; if (v !== "") perf[k] = +v; });   // only sent when filled in
     const visibility = $("#dtvis").value;
     const shares = visibility === "shared" ? [...document.querySelectorAll("[data-dshare]:checked")].map(c => c.dataset.dshare) : [];
     if (visibility === "shared" && !shares.length) return toast("Select at least one person to share this task with.");
     if (visibility === "team" && !tid) return toast("Select a team for a team-visible task.");
-    const r = await sb.from("tasks").insert({ project_id: pids[0] || null, team_id: tid, title, type: $("#dty").value, priority: $("#dtpr").value || null, description: $("#dtde").value.trim(), section: S.newSec || "", assignee_id: null, start_date: sd0, due_date: due, visibility, status: "draft" }).select().single();
+    const r = await sb.from("tasks").insert({ project_id: pids[0] || null, team_id: tid, ...perf, title, type: $("#dty").value, priority: $("#dtpr").value || null, description: $("#dtde").value.trim(), section: S.newSec || "", assignee_id: null, start_date: sd0, due_date: due, visibility, status: "draft" }).select().single();
     if (r.error) return toast(r.error.message);
     S.tasks.push(r.data);
     if (shares.length) {
@@ -934,7 +960,7 @@ document.addEventListener("keydown", e => {
 function render() {
   const p = proj(), mine = S.scope === "mine";
   $("#sb").innerHTML = `<div class="br">Tasklane</div><button class="btn p" id="cr" type="button" aria-haspopup="menu">＋ Create</button>
-    <div class="pjrow"><button class="pj ${mine ? "on" : ""}" data-sc="mine">✓ My tasks</button><button class="plus" data-cnew="task" data-cmine="1" aria-label="New task" title="New task">＋</button></div><button class="pj ${S.scope === "inbox" ? "on" : ""}" data-sc="inbox">✉ Inbox${(S.notifs.filter(n => !n.read).length + urgent()) ? `<em>${S.notifs.filter(n => !n.read).length + urgent()}</em>` : ""}</button><button class="pj ${S.scope === "teams" ? "on" : ""}" data-sc="teams">♧ Teams</button><button class="pj ${S.scope === "portfolio" ? "on" : ""}" data-sc="portfolio">▤ Portfolio</button><button class="pj ${S.scope === "indep" ? "on" : ""}" data-sc="indep">◌ Independent tasks</button><button class="pj ${S.scope === "people" ? "on" : ""}" data-sc="people">◔ People &amp; progress</button><div class="sh pjrow" style="justify-content:space-between">Projects<button class="plus" data-cnew="project" aria-label="New project" title="New project">＋</button></div>` +
+    <div class="pjrow"><button class="pj ${mine ? "on" : ""}" data-sc="mine">✓ My tasks</button><button class="plus" data-cnew="task" data-cmine="1" aria-label="New task" title="New task">＋</button></div><button class="pj ${S.scope === "inbox" ? "on" : ""}" data-sc="inbox">✉ Inbox${(S.notifs.filter(n => !n.read).length + urgent()) ? `<em>${S.notifs.filter(n => !n.read).length + urgent()}</em>` : ""}</button><button class="pj ${S.scope === "teams" ? "on" : ""}" data-sc="teams">♧ Teams</button><button class="pj ${S.scope === "portfolio" ? "on" : ""}" data-sc="portfolio">▤ Portfolio</button><button class="pj ${S.scope === "indep" ? "on" : ""}" data-sc="indep">◌ Independent tasks</button>${inAnyGroup() ? `<button class="pj ${S.scope === "people" ? "on" : ""}" data-sc="people">◔ People &amp; progress</button>` : ""}<div class="sh pjrow" style="justify-content:space-between">Projects<button class="plus" data-cnew="project" aria-label="New project" title="New project">＋</button></div>` +
     '<input id="pq" type="search" placeholder="Search projects" aria-label="Search projects" autocomplete="off" value="' + esc(S.projQ || "") + '"><div id="pjlist">' + projList() + "</div>" +
     `<div class="me">Signed in as ${esc(S.me.email)}<br><button class="btn" id="pwd" style="margin-top:6px">Reset password</button> <button class="btn" id="out" style="margin-top:6px">Sign out</button></div>`;
   $("#title").textContent = mine ? "My tasks" : S.scope === "inbox" ? "Inbox" : S.scope === "teams" ? "Teams" : S.scope === "portfolio" ? "Portfolio" : S.scope === "indep" ? "Independent tasks" : S.scope === "people" ? "People & progress" : p ? p.name : "";
@@ -984,7 +1010,7 @@ function openP(id) {
   const deps = S.tasks.filter(x => !x.parent_id && x.id !== t.id && (x.project_id === t.project_id || !!(S.td && S.td[t.id] && S.td[t.id].has(x.id))));   // same-project tasks plus anything already chosen
   $("#panel").innerHTML = `
   ${crumbsHtml(t)}<div class="ph"><button class="btn ${t.done ? "p" : ""}" id="cmp"${lock(t)}>✓ ${t.done ? "Completed" : "Mark complete"}</button>
-    <span><button class="btn" id="expOne">Export</button> <button class="btn" id="dup">Duplicate</button> ${mine ? '<button class="btn d" id="del">Delete</button>' : ""} <button class="btn" data-close>Close</button></span></div>
+    <span><button class="btn" id="gcal">Add to Google Calendar</button> <button class="btn" id="expOne">Export</button> <button class="btn" id="dup">Duplicate</button> ${mine ? '<button class="btn d" id="del">Delete</button>' : ""} <button class="btn" data-close>Close</button></span></div>
   <div class="statusline">${t.status === "draft" ? '<span class="draft">Draft · only you can see it. Assign it to someone to create it.</span>' : '<span class="draft">Created</span>'}</div>
   <input class="pt" data-f="title" value="${esc(t.title)}" aria-label="Task name" ${mine ? "" : "disabled title=\"Only the task creator can rename this task\""}>
   <div class="fc" style="margin:8px 0"><span>Assignee</span><div style="display:flex;gap:6px;align-items:center">${combo("assigneeChoice", t.assignee_id)}<button class="btn" id="assignTask" type="button">Assign</button></div></div>
@@ -996,6 +1022,9 @@ function openP(id) {
     <div class="fr2"><div class="fc"><span>Team</span><select data-f="team_id" ${mine ? "" : "disabled"}><option value="">No team</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === t.team_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
       <div class="fc"><span>Type</span><select data-f="type">${opts(["task", "milestone", "event"], t.type, ["Task", "Milestone", "Event"])}</select></div></div>
     <div class="fr2"><div class="fc"><span>Visibility</span><select data-f="visibility" ${mine ? "" : "disabled"}>${opts(["project", "private", "shared", "team", "public"], t.visibility, ["Project: people connected to the project", "Private: only me", "Shared: selected people", "Team: members of one team", "Public: everyone in the workspace"])}</select></div><div class="fc"><span>Priority</span><select data-f="priority">${opts(PRIORITIES, t.priority || "")}</select></div></div>
+    <div class="due" style="margin-top:6px">Performance points: given when the task is completed, plus a bonus per day early or minus a penalty per day late.</div>
+    <div class="fr2"><div class="fc"><span>Points on completion</span><input type="number" data-f="points" min="0" step="1" value="${t.points ?? ""}" ${mine ? "" : "disabled"}></div><div class="fc"><span>Bonus per day early</span><input type="number" data-f="early_bonus" min="0" step="0.5" value="${t.early_bonus ?? ""}" ${mine ? "" : "disabled"}></div></div>
+    <div class="fc"><span>Penalty per day late</span><input type="number" data-f="late_penalty" min="0" step="0.5" value="${t.late_penalty ?? ""}" ${mine ? "" : "disabled"}></div>
     <div class="fr2"><div class="fc"><span>Section</span><select data-f="section">${opts(secs(p), secOf(t, p))}</select></div>
       <div class="fc"><span>Owner</span>${mine ? `<div style="display:flex;gap:6px;align-items:center"><div style="flex:1;min-width:0"><select id="ownSel" aria-label="New owner">${S.users.map(u => `<option value="${u.id}" ${u.id === t.created_by ? "selected" : ""}>${esc(u.name)}${u.id === t.created_by ? " (current owner)" : ""}</option>`).join("")}</select></div><button class="btn" id="ownGo" type="button">Transfer ownership</button></div>` : `<div>${esc((U(t.created_by) || {}).name || "Unknown")}</div>`}</div></div>
     <div class="fc ${t.visibility === "shared" ? "" : "hide"}" id="shareRow" style="margin:8px 0"><span>Share with · access</span><div id="shr" class="due">Loading…</div></div>
@@ -1081,7 +1110,7 @@ document.addEventListener("click", async e => {
     if (!value) { if (el) el.focus(); return toast("Enter a subtask name first."); }
     const t = S.tasks.find(a => a.id === S.open); if (!t) return;
     const btn = $("#addSubtask"); btn.disabled = true; btn.textContent = "Adding…";
-    const r = await sb.from("tasks").insert({ project_id: t.project_id, parent_id: t.id, title: value, section: t.section, status: "draft" }).select().single();
+    const r = await sb.from("tasks").insert({ project_id: t.project_id, parent_id: t.id, title: value, section: t.section, status: t.status === "created" ? "created" : "draft" }).select().single();
     if (r.error) { btn.disabled = false; btn.textContent = "Add subtask"; return toast(r.error.message); }
     S.tasks.push(r.data); el.value = ""; rSubs(); render(); openP(t.id); loadFeed(); return;
   }
@@ -1098,14 +1127,18 @@ document.addEventListener("click", async e => {
     $("#welcome").classList.add("hide"); toast("Welcome, " + name + "!"); return load();
   }
   if (g("#delP")) {
-    const p = proj(); if (!p) return;
-    if (p.created_by !== S.me.id) return toast("Only the project creator can delete this project.");
-    if (!confirm(`Delete project "${p.name}" and all its tasks? This cannot be undone.`)) return;
-    const r = await sb.from("projects").delete().eq("id", p.id);
-    if (r.error) return toast(r.error.message);
-    S.projects = S.projects.filter(x => x.id !== p.id);
-    S.tasks = S.tasks.filter(t => t.project_id !== p.id);
-    S.scope = S.projects[0]?.id || "mine"; render(); toast("Project deleted."); return;
+    const pj = proj(); if (!pj) return;
+    if (pj.created_by !== S.me.id) return toast("Only the project creator can delete this project.");
+    const inProj = S.tasks.filter(t => inP(t, pj.id)), keep = inProj.filter(t => !t.parent_id && [...((S.tp && S.tp[t.id]) || [])].some(id => id !== pj.id));
+    const gone = inProj.filter(t => !keep.includes(t) && !(t.parent_id && keep.some(k => k.id === t.parent_id))), nTop = gone.filter(t => !t.parent_id).length;
+    if (!confirm(`Delete the project "${pj.name}" together with ALL its tasks?\\n\\n${nTop} task(s) and ${gone.length - nTop} subtask(s) will be permanently deleted${keep.length ? ", and " + keep.length + " task(s) that also belong to other projects will be kept" : ""}.\\n\\nThis cannot be undone. Press Cancel to keep the project.`)) return;
+    for (const t of keep) if (t.project_id === pj.id) { const other = [...S.tp[t.id]].find(id => id !== pj.id); await sb.from("tasks").update({ project_id: other }).eq("id", t.id); }   // shared tasks move to their other project
+    const r = await sb.from("projects").delete().eq("id", pj.id).select("id");
+    if (r.error) return toast("Could not delete the project: " + r.error.message);
+    if (!r.data || !r.data.length) { await load(); return toast("The project could not be deleted because the database refused it, so nothing was removed. Ask the admin to allow project deletion."); }
+    const left = await sb.from("tasks").select("id").eq("project_id", pj.id);               // make sure no task of the project survives
+    if (left.data && left.data.length) await sb.from("tasks").delete().in("id", left.data.map(x => x.id));
+    closeP(); S.scope = "mine"; await load(); toast("Project and its tasks deleted."); return;
   }
   if (g("#renP")) {
     const p = proj(); if (!p) return;
@@ -1176,6 +1209,12 @@ document.addEventListener("click", async e => {
     if (!confirm("Transfer ownership of " + pj.name + " to " + ((U(nid) || {}).name || "this person") + "? You will no longer be able to rename or delete it.")) return;
     const r = await sb.from("projects").update({ created_by: nid }).eq("id", pid); if (r.error) return toast(r.error.message);
     await load(); return toast("Ownership transferred.");
+  }
+  if (g("#gcal")) {
+    const t = S.tasks.find(a => a.id === S.open); if (!t) return;
+    const s0 = t.start_date || t.due_date, e0 = t.due_date || t.start_date; if (!s0) return toast("Add a start or due date first, then add the task to your calendar.");
+    const pj = S.projects.find(x => x.id === t.project_id), ymd = x => x.replace(/-/g, "");
+    return void window.open("https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(t.title) + "&dates=" + ymd(s0) + "/" + ymd(addD(e0, 1)) + "&details=" + encodeURIComponent([pj ? "Project: " + pj.name : "", t.description || ""].filter(Boolean).join("\n\n")), "_blank", "noopener");
   }
   if (g("#impGo")) return impRun();
   if (g("#expBtn")) { const pj = proj(); return pj ? openExport(pj.name, S.tasks.filter(t => inP(t, pj.id) || (t.parent_id && (par => !!par && inP(par, pj.id))(S.tasks.find(x => x.id === t.parent_id))))) : openExport("My tasks", S.tasks.filter(t => t.assignee_id === S.me.id)); }
@@ -1264,10 +1303,12 @@ document.addEventListener("change", e => {
   if (f === "title" && S.tasks.find(t => t.id === S.open)?.created_by !== S.me.id) { toast("Only the task creator can rename this task."); openP(S.open); return; }
   if (f === "title" && !v.trim()) { toast("A task needs a name."); el.value = S.tasks.find(t => t.id === S.open).title; return; }
   if (["assignee_id", "start_date", "due_date", "priority", "team_id", "dep_id"].includes(f) && v === "") v = null;
+  if (["points", "early_bonus", "late_penalty"].includes(f)) v = v === "" ? null : +v;
   if (f === "dep_id" && v) { let c = S.tasks.find(x => x.id === v), n = 0; while (c && n++ < 50) { if (c.dep_id === S.open) { toast("That would create a circular dependency."); openP(S.open); return; } c = S.tasks.find(x => x.id === c.dep_id); } }
   if (f === "visibility") { $("#shareRow").classList.toggle("hide", v !== "shared"); }
   patch(S.open, { [f]: v }).then(async saved => {
     if (!saved) return;
+    toast("Saved ✓ " + (FIELD[f] || "Task") + " updated");
     if (f === "description" && S.pendingMentions.size) {
       const ids = [...S.pendingMentions]; S.pendingMentions.clear();
       const existing = await sb.from("task_collaborators").select("user_id").eq("task_id", S.open);
@@ -1291,7 +1332,7 @@ document.addEventListener("keydown", async e => {
   if (!v) return;
   if (el.id === "sa") {
     const t = S.tasks.find(a => a.id === S.open); el.value = "";
-    const r = await sb.from("tasks").insert({ project_id: t.project_id, parent_id: t.id, title: v, section: t.section }).select().single();
+    const r = await sb.from("tasks").insert({ project_id: t.project_id, parent_id: t.id, title: v, section: t.section, status: t.status === "created" ? "created" : "draft" }).select().single();
     if (r.error) return toast(r.error.message);
     S.tasks.push(r.data); rSubs(); render(); loadFeed(); return;
   }
