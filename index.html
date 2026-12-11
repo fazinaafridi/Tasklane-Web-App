@@ -43,6 +43,15 @@ h1#title{font-size:21px;margin:0;letter-spacing:-.02em}
 header input{margin-left:auto}
 #main{flex:1;overflow:auto;padding:18px 22px}
 .grp h3{font-size:14px;color:var(--mu);margin:16px 0 6px;font-weight:600}
+.project-label{margin:10px 0;border:1px solid var(--ln);border-radius:9px;background:var(--sf);overflow:hidden}
+.project-label>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;cursor:pointer;list-style:none;font-weight:600;color:var(--tx);background:var(--sf)}
+.project-label>summary::-webkit-details-marker{display:none}
+.project-label>summary:before{content:"▸";color:var(--ac);margin-right:2px}
+.project-label[open]>summary:before{content:"▾"}
+.project-label>summary span:first-of-type{flex:1}
+.project-label-actions{display:flex!important;visibility:visible!important;align-items:center;justify-content:flex-end;gap:8px;padding:5px 12px;background:var(--sf)}.project-label-actions button{display:inline-flex!important;visibility:visible!important;border:1px solid var(--ln);background:var(--bg);color:var(--tx);cursor:pointer;padding:5px 9px;border-radius:6px;font-size:12px}.project-label-actions button:hover{background:var(--ac2);color:var(--ac)}.project-label-actions .label-delete-btn{color:var(--er,#c44)}
+.project-label-body{padding:0 8px 6px}
+.project-label-body .row{margin-bottom:5px}
 .row{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--sf);border:1px solid var(--ln);border-radius:8px;margin-bottom:4px;cursor:pointer}
 .row:hover{border-color:var(--ac)}
 .ti{flex:1;min-width:0}
@@ -101,6 +110,7 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 .fr>span{color:var(--mu);font-size:13px;font-weight:500}
 .fr select,.fr input,.fr textarea{width:100%;box-sizing:border-box}
 .two2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.repeat-settings{border:1px solid var(--ln);border-radius:8px;padding:9px;display:grid;gap:8px}.repeat-settings .fr2{margin:0!important}.repeat-days{display:flex;gap:10px;flex-wrap:wrap}.repeat-days label{display:flex;align-items:center;gap:3px;font-size:12px;color:var(--tx)}.repeat-days input{width:auto!important;padding:0!important}
 #panel .fc{gap:4px}
 #panel .fc>span,#panel .fr>span{font-size:12px}
 #panel input:not([type=checkbox]):not([type=file]),#panel select,#panel textarea{font-size:13px;padding:6px 8px;border-radius:7px}
@@ -165,6 +175,7 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 .th i{box-sizing:border-box}.th i small{font-size:9px;display:block;color:var(--mu)}
 .pjrow{display:flex;align-items:center}.pjrow .pj{flex:1}
 .plus{border:0;background:none;color:var(--mu);cursor:pointer;font-size:17px;line-height:1;border-radius:6px;padding:3px 7px}.plus:hover{background:var(--ac2);color:var(--ac)}
+.projects-heading{font-size:14px;color:var(--tx);font-weight:600}.projects-plus{font-size:18px;color:var(--ac);font-weight:700}.projects-plus:hover{color:var(--tx)}.mytasks-plus{font-size:18px;color:var(--ac);font-weight:700}.mytasks-plus:hover{color:var(--tx)}
 #popup{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:80;display:grid;place-items:center}
 #popup .wc{width:min(380px,92%);background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:22px;display:grid;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 #popup h1{margin:0;font-size:18px;color:var(--hi)}
@@ -231,8 +242,22 @@ const fd = d => d ? new Date(d + "T00:00").toLocaleDateString(undefined, { month
 const od = t => !t.done && t.due_date && t.due_date < today();
 const U = id => S.users.find(u => u.id === id);
 const av = id => { const u = U(id); return u ? `<span class="av" data-person="${esc(u.id)}" style="background:${esc(u.color)}" title="${esc(u.name)}: view progress">${esc(u.name[0].toUpperCase())}</span>` : `<span class="av e" title="Unassigned">+</span>`; };
+const DEFAULT_SECTIONS = ["To do", "Doing", "Done"];
+const BOARD_STATUSES = ["To do", "Doing", "Done"];
+const boardStatusOf = t => BOARD_STATUSES.includes(t.board_status) ? t.board_status : (t.done ? "Done" : "To do");
 const secs = p => (p && Array.isArray(p.sections) && p.sections.length ? p.sections : ["To do"]);
 const secOf = (t, p) => (secs(p).includes(t.section) ? t.section : secs(p)[0]);
+// Custom labels are project-local and used only in List view; Kanban status is stored separately.
+const projectLabels = p => {
+  const raw = p && Array.isArray(p.sections) ? p.sections.filter(Boolean) : [];
+  return !raw.length || (raw.length === 3 && DEFAULT_SECTIONS.every(x => raw.includes(x))) ? ["Unlabelled"] : raw;
+};
+const listLabelOf = (t, p) => {
+  const labels = projectLabels(p);
+  if (!t.section || (labels.length === 1 && labels[0] === "Unlabelled" && DEFAULT_SECTIONS.includes(t.section))) return "Unlabelled";
+  return labels.includes(t.section) ? t.section : "Unlabelled";
+};
+
 const proj = () => S.projects.find(p => p.id === S.scope);
 const inP = (t, pid) => t.project_id === pid || !!(S.tp && S.tp[t.id] && S.tp[t.id].has(pid));      // a task can live in many projects
 const canDone = t => !!S.me && (t.assignee_id === S.me.id || t.created_by === S.me.id);              // only assignee or creator may complete
@@ -242,15 +267,85 @@ const dependsOn = (id, target, seen = new Set()) => { if (id === target) return 
 const doneBusy = new Set();
 const doneSecOf = p => { const L = secs(p); return L.find(x => /^(done|completed?|closed|finished)$/i.test(x.trim())) || (L.length > 1 ? L[L.length - 1] : null); };
 const reopenSecOf = p => { const L = secs(p); return L.find(x => /progress|doing|working|review/i.test(x)) || L[0]; };
+function recurrenceNextDate(t, rule) {
+  if (!t.due_date || !rule || !rule.frequency) return null;
+  const interval = Math.max(1, Number(rule.interval) || 1);
+  const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(Date.UTC(y,m-1,d)); };
+  const fmt = d => d.toISOString().slice(0,10);
+  const base = parse(t.due_date);
+  let next = null;
+  if (rule.frequency === "daily") { next = new Date(base); next.setUTCDate(next.getUTCDate() + interval); }
+  else if (rule.frequency === "weekly") {
+    const days = Array.isArray(rule.weekdays) && rule.weekdays.length ? rule.weekdays.map(Number) : [base.getUTCDay()];
+    const weekStart = new Date(base); weekStart.setUTCDate(weekStart.getUTCDate() - weekStart.getUTCDay());
+    for (let i=1; i<=interval*7+7; i++) {
+      const d = new Date(base); d.setUTCDate(d.getUTCDate()+i);
+      const week = Math.floor((d - weekStart) / 604800000);
+      if (week % interval === 0 && days.includes(d.getUTCDay())) { next = d; break; }
+    }
+  } else if (rule.frequency === "monthly") {
+    const y = base.getUTCFullYear(), m = base.getUTCMonth() + interval;
+    const last = new Date(Date.UTC(y, m+1, 0)).getUTCDate();
+    const wantedDay = Math.max(1, Math.min(31, Number(rule.day_of_month) || base.getUTCDate()));
+    next = new Date(Date.UTC(y, m, Math.min(wantedDay, last)));
+  }
+  if (!next) return null;
+  const value = fmt(next);
+  return rule.end_date && value > rule.end_date ? null : value;
+}
+async function createNextRecurringTask(t) {
+  const rule = t.recurrence_rule;
+  if (!rule || !rule.frequency || !t.due_date) return false;
+  const nextDue = recurrenceNextDate(t, rule);
+  if (!nextDue) return false;
+  const series = t.recurrence_series_id || String(t.id);
+  const shift = t.start_date ? dd(t.due_date, nextDue) : 0;
+  const row = {
+    project_id: t.project_id || null, parent_id: null, team_id: t.team_id || null,
+    title: t.title, description: t.description || "", type: t.type || "task", priority: t.priority || null,
+    assignee_id: t.assignee_id || null, created_by: t.created_by || S.me.id,
+    start_date: t.start_date ? addD(t.start_date, shift) : null, due_date: nextDue,
+    section: t.section || "", board_status: "To do", done: false, status: "created",
+    visibility: t.visibility || "project", tags: t.tags || [], points: t.points ?? null,
+    early_bonus: t.early_bonus ?? null, late_penalty: t.late_penalty ?? null,
+    recurrence_rule: rule, recurrence_series_id: series, recurrence_instance_date: nextDue
+  };
+  const ins = await sb.from("tasks").insert(row).select().single();
+  if (ins.error) {
+    if (ins.error.code === "23505") return false; // another completion already created this occurrence
+    toast("Task completed, but the next recurring task could not be created: " + ins.error.message);
+    return false;
+  }
+  const nextTask = ins.data; S.tasks.push(nextTask);
+  const children = S.tasks.filter(x => x.parent_id === t.id);
+  if (children.length) {
+    const copies = children.map(x => ({ project_id: nextTask.project_id, parent_id: nextTask.id, team_id: x.team_id || nextTask.team_id || null,
+      title: x.title, description: x.description || "", type: x.type || "task", priority: x.priority || null,
+      assignee_id: x.assignee_id || nextTask.assignee_id || null, created_by: x.created_by || S.me.id,
+      start_date: x.start_date && t.start_date ? addD(x.start_date, shift) : null,
+      due_date: x.due_date && t.due_date ? addD(x.due_date, shift) : nextDue,
+      section: x.section || nextTask.section, board_status: "To do", done: false, status: "created",
+      visibility: x.visibility || nextTask.visibility, tags: x.tags || [] }));
+    const cr = await sb.from("tasks").insert(copies).select();
+    if (cr.error) toast("Next recurring task was created, but its subtasks could not all be copied: " + cr.error.message);
+    else S.tasks.push(...(cr.data || []));
+  }
+  toast("Next occurrence created for " + nextDue + ".");
+  renderSoon(); return true;
+}
 async function toggleDone(t) {
   if (!canDone(t)) return toast("Only the assignee or the creator can complete this task.");
-  if (doneBusy.has(t.id)) return;                                         // ignore repeated clicks while the change is being saved
+  if (doneBusy.has(t.id)) return;
   if (t.done) { if (!confirm("This task is already completed. Mark it as incomplete?")) return; }
   else { const d = depsOf(t).filter(x => !x.done); if (d.length) return toast("Blocked: finish " + d.map(x => '"' + x.title + '"').join(", ") + " first."); }
-  const f = { done: !t.done }, pj = S.projects.find(x => x.id === t.project_id), ds = pj && !t.parent_id ? doneSecOf(pj) : null;
-  if (ds) { if (!t.done) f.section = ds; else if (secOf(t, pj) === ds) f.section = reopenSecOf(pj); }      // board follows completion
+  const completing = !t.done;
+  const f = { done: completing, board_status: t.done ? "To do" : "Done" };
   doneBusy.add(t.id);
-  try { return await patch(t.id, f); } finally { setTimeout(() => doneBusy.delete(t.id), 1500); }
+  try {
+    const saved = await patch(t.id, f);
+    if (saved && completing && t.recurrence_rule) await createNextRecurringTask(t);
+    return saved;
+  } finally { setTimeout(() => doneBusy.delete(t.id), 1500); }
 }
 const combo = (id, sel) => { const u = U(sel); return `<div class="combo"><input type="hidden" id="${id}" value="${esc(sel || "")}"><input class="asq" data-for="${id}" autocomplete="off" placeholder="Type a name or @, or an email to invite" aria-label="Search assignee" value="${esc(u ? u.name : "")}"><ul class="dd below" role="listbox" hidden></ul></div>`; };
 function comboList(inp) {
@@ -432,7 +527,7 @@ async function impRun() {
     const byAid = new Map(P.T.filter(t => t.aid).map(t => [t.aid, t.id])), byName = new Map(); P.T.filter(t => !t.parent).forEach(t => { if (!byName.has(t.name.toLowerCase())) byName.set(t.name.toLowerCase(), t.id); });
     const rows = P.T.map((t, i) => {
       const u = S.users.find(x => x.email === t.email), st = okD(t.start), du = okD(t.due);
-      return { id: t.id, project_id: proj.id, parent_id: t.parent ? (byName.get(t.parent.toLowerCase()) || null) : null, title: t.name.slice(0, 500), description: t.notes, done: t.done, assignee_id: u ? u.id : null,
+      return { id: t.id, project_id: proj.id, parent_id: t.parent ? (byName.get(t.parent.toLowerCase()) || null) : null, title: t.name.slice(0, 500), description: t.notes, done: t.done, board_status: t.done ? "Done" : "To do", assignee_id: u ? u.id : null,
         start_date: st && du && st > du ? null : st, due_date: du, section: t.parent || untitled(t.sec) ? "" : t.sec, position: i, tags: t.tags ? t.tags.split(",").map(x => x.trim()).filter(Boolean) : [], status: "created", source: "asana", created_at: okD(t.created) || undefined };
     });
     for (const grp of [rows.filter(r => !r.parent_id), rows.filter(r => r.parent_id)]) {      // parents first, then subtasks
@@ -510,7 +605,7 @@ async function addTask(title, section) {
   if (S.scope === "mine") { openCreate("task"); $("#dtn").value = title; return; }   // My tasks has no project: ask for one
   const mine = false, p = proj();
   if (!p) return;
-  const row = { project_id: p.id, title, section: section || "", assignee_id: mine ? S.me.id : null, due_date: mine ? today() : null, status: "draft" };
+  const row = { project_id: p.id, title, section: section || "", board_status: "To do", assignee_id: mine ? S.me.id : null, due_date: mine ? today() : null, status: "draft" };
   const r = await sb.from("tasks").insert(row).select().single();
   if (r.error) return toast(r.error.message);
   S.tasks.push(r.data); render();
@@ -533,15 +628,20 @@ const row = t => `<div class="row" data-open="${t.id}">
   ${t.priority ? `<span class="pr ${t.priority}">${t.priority}</span>` : ""}
   <span class="due ${od(t) ? "od" : ""}">${fd(t.due_date)}</span>${av(t.assignee_id)}</div>`;
 const grp = (name, L) => `<section class="grp"><h3>${esc(name)} (${L.length})</h3>${L.map(row).join("")}</section>`;
+const projectLabelGroup = (name, L) => `<details class="project-label" open>
+  <summary><span>${esc(name)}</span><span class="due">${L.length} task${L.length === 1 ? "" : "s"}</span></summary>
+  ${name !== "Unlabelled" ? `<div class="project-label-actions"><button type="button" class="label-edit-btn" data-label-rename="${esc(name)}" title="Rename label">✎ Edit label</button><button type="button" class="label-delete-btn" data-label-delete="${esc(name)}" title="Delete label">Delete</button></div>` : ""}
+  <div class="project-label-body">${L.map(row).join("")}<div class="addtask"><button class="btn" type="button" data-addpop="${esc(name === "Unlabelled" ? "" : name)}">＋ Add task</button></div></div>
+</details>`;
 const addBox = s => `<div class="addtask"><button class="btn" type="button" data-addpop="${esc(s)}">＋ Add task</button></div>`;
 const card = t => `<div class="card" draggable="true" data-drag="${t.id}" data-open="${t.id}">
   <div class="${t.done ? "dn" : ""}">${esc(t.title)}</div>
   <div class="cm"><button class="ck ${t.done ? "on" : ""}" data-done="${t.id}" aria-label="Toggle complete"${lock(t)}></button>${av(t.assignee_id)}
   <span class="due ${od(t) ? "od" : ""}">${fd(t.due_date)}</span>${t.priority ? `<span class="pr ${t.priority}">${t.priority}</span>` : ""}</div></div>`;
-const board = (p, L) => `<div class="bd">${secs(p).map(s => {
-  const g = L.filter(t => secOf(t, p) === s);
-  return `<section class="col" data-col="${esc(s)}"><h3>${esc(s)}<span class="due">${g.length}</span></h3>${g.map(card).join("")}${addBox(s)}</section>`;
-}).join("")}<section class="col"><input class="ar" id="ns" placeholder="+ Add section" aria-label="Add section"></section></div>`;
+const board = (p, L) => `<div class="bd">${BOARD_STATUSES.map(status => {
+  const g = L.filter(t => boardStatusOf(t) === status);
+  return `<section class="col" data-col="${esc(status)}"><h3>${esc(status)}<span class="due">${g.length}</span></h3>${g.map(card).join("")}${status === "To do" ? addBox("") : ""}</section>`;
+}).join("")}</div>`;
 
 const dd = (a, b) => Math.round((new Date(b + "T00:00") - new Date(a + "T00:00")) / 864e5);
 const addD = (s, n) => { const d = new Date(s + "T00:00"); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
@@ -782,8 +882,27 @@ const teamTab = p => {
   const settings = p.created_by === S.me.id ? `<div class="fr2" style="margin:0 0 12px"><div class="fc"><span>Project visibility</span><select data-pset="visibility" aria-label="Project visibility"><option value="public" ${p.visibility === "public" ? "selected" : ""}>Public: everyone in Tasklane</option><option value="private" ${p.visibility !== "public" ? "selected" : ""}>Private: specific teams and project members</option></select></div><div class="fc"><span>Project team</span><select data-pset="team_id" aria-label="Project team"><option value="">No team: show the people assigned tasks</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === p.team_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></div>` : "";
   return owner + settings + `<div class="due" style="margin-bottom:10px">Visibility: ${vis}${p.start_date || p.end_date ? " · " + (p.start_date ? fd(p.start_date) : "?") + " to " + (p.end_date ? fd(p.end_date) : "?") : ""}. The team is everyone in the project team plus everyone assigned a task in this project.</div><div class="two" style="margin-top:0">${teamCard(tm, p)}</div>`;
 };
-const teamsView = () => `<div class="pnl"><h3>Create a team</h3><input id="tn" placeholder="Team name" aria-label="Team name" style="width:100%;box-sizing:border-box"> <details class="member-picker"><summary>Select team members (optional)</summary><div class="member-options">${S.users.filter(u => u.id !== S.me.id).map(u => `<label><input type="checkbox" data-tm="${u.id}"> <span>${esc(u.name)} <span class="due">(${esc(u.email)})</span></span></label>`).join("") || `<span class="due">No other registered members yet.</span>`}</div></details><div class="due" style="margin-bottom:8px">You will automatically be included in the team. Choose only the members you need.</div><button class="btn p" id="mkTeam">Create team</button></div><div class="two">` +
-  (S.teams.map(t => teamCard(t)).join("") || '<div class="empty">No teams yet.</div>') + "</div>";
+const teamsView = () => {
+  const memberOf = t => t.created_by === S.me.id || (t.team_members || []).some(m => m.user_id === S.me.id);
+  const associated = S.projects.filter(p => {
+    if (!p.team_id) return false;
+    const team = S.teams.find(t => t.id === p.team_id);
+    if (!team || !memberOf(team)) return false;
+    const meta = projMeta().find(m => m.p.id === p.id);
+    return !!meta && !meta.done && (!p.end_date || p.end_date >= today());
+  }).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const linkedIds = new Set(S.projects.filter(p => p.team_id).map(p => p.team_id));
+  const independent = S.teams.filter(t => !linkedIds.has(t.id) && memberOf(t));
+  return `<div class="pnl"><h3>Create an independent team</h3><input id="tn" placeholder="Team name" aria-label="Team name" style="width:100%;box-sizing:border-box">
+    <details class="member-picker"><summary>Select registered team members (optional)</summary><div class="member-options">${S.users.filter(u => u.id !== S.me.id).map(u => `<label><input type="checkbox" data-tm="${u.id}"> <span>${esc(u.name)} <span class="due">(${esc(u.email)})</span></span></label>`).join("") || `<span class="due">No other registered members yet.</span>`}</div></details>
+    <div class="fc" style="margin-top:12px"><span>Invite additional members by email</span><textarea id="teamInviteEmails" rows="2" placeholder="Enter email addresses, separated by commas or new lines" aria-label="Invite team members by email"></textarea><span class="due">Only emails on the approved Tasklane member list can receive an invitation.</span></div>
+    <div class="due" style="margin-bottom:8px">This creates a standalone team, not attached to a project. You will automatically be included.</div><button class="btn p" id="mkTeam">Create independent team</button></div>
+    <h3>Ongoing project teams (${associated.length})</h3><div class="two">${associated.map(p => {
+      const t = S.teams.find(x => x.id === p.team_id);
+      return `<div><div class="due" style="margin:0 0 5px">Project: <b>${esc(p.name)}</b></div>${teamCard(t, p)}</div>`;
+    }).join("") || '<div class="empty">No ongoing project teams are available to you.</div>'}</div>
+    <h3 style="margin-top:22px">Independent teams (${independent.length})</h3><div class="two">${independent.map(t => teamCard(t)).join("") || '<div class="empty">No independent teams yet.</div>'}</div>`;
+};
 function showWelcome() {
   const u = S.me; $("#wn").value = (u.user_metadata && u.user_metadata.name) || "";
   $("#welcome").classList.remove("hide"); history.replaceState(null, "", location.pathname + location.search);
@@ -898,7 +1017,7 @@ function openCreate(kind, o = {}) {
        <div class="fr2"><div class="fc"><span>Start date</span><input type="date" id="dts" value="${today()}" aria-label="Start date"></div><div class="fc"><span>Due date</span><input type="date" id="dtd" value="${mine ? today() : ""}" aria-label="Due date"></div></div>
        <div class="fc"><span>Description</span><div style="position:relative"><textarea id="dtde" rows="2" placeholder="What is this task about? Type @ to mention someone" aria-label="Description"></textarea><ul id="dmd" class="dd" role="listbox" hidden></ul></div></div>
        <details class="more"><summary>More options</summary><div class="more-body">
-         <div class="fr2"><div class="fc"><span>Project</span><div class="pjchk">${S.projects.map(x => `<label><input type="checkbox" data-dpj="${x.id}" ${o.pid === x.id ? "checked" : ""}>${esc(x.name)}</label>`).join("") || '<span class="due">No projects available.</span>'}</div></div>
+         <div class="fr2"><div class="fc"><span>Project</span><div class="pjchk">${S.projects.map(x => `<label><input type="checkbox" data-dpj="${x.id}" ${o.pid === x.id ? "checked" : ""}>${esc(x.name)}</label>`).join("") || '<span class="due">No projects available.</span>'}</div><span class="due">Labels belong only to the selected project.</span><input id="dtlabel" list="projectLabelOptions" value="${esc(S.newSec || "")}" placeholder="Choose or type a project label" aria-label="Project label"><datalist id="projectLabelOptions">${projectLabels(S.projects.find(x => x.id === o.pid)).filter(x => x !== "Unlabelled").map(x => `<option value="${esc(x)}"></option>`).join("")}</datalist></div>
          <div class="fc"><span>Dependencies</span><div class="pjchk">${S.tasks.filter(x => !x.parent_id && (!o.pid || inP(x, o.pid))).slice(0, 300).map(x => `<label><input type="checkbox" data-ddep="${x.id}">${esc(x.title)}</label>`).join("") || '<span class="due">No tasks to depend on yet.</span>'}</div></div></div>
          <div class="fr2"><div class="fc"><span>Team</span><select id="dtt" aria-label="Team"><option value="">No team</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === dteam ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
          <div class="fc"><span>Type</span><select id="dty" aria-label="Type"><option value="task">Task</option><option value="milestone">Milestone</option><option value="event">Event</option></select></div></div>
@@ -936,13 +1055,28 @@ async function doCreate(kind, btn) {
     if (due && sd0 && due < sd0) return toast("The due date cannot be before the start date.");
     aid = await resolveAssignee(aid); if (aid === undefined) return;
     const pids = [...document.querySelectorAll("[data-dpj]:checked")].map(c => c.dataset.dpj), tid = $("#dtt").value || null;   // projects are optional
+    const label = ($("#dtlabel")?.value || "").trim().slice(0, 60);
+    if (label && !pids.length) return toast("Select a project before adding a project label.");
+    if (label && pids.length > 1) return toast("Choose one project for a project-specific label. You can link the task to other projects afterwards.");
     const deps = [...document.querySelectorAll("[data-ddep]:checked")].map(c => c.dataset.ddep), perf = {};
     [["points", "#dpts"], ["early_bonus", "#dbon"], ["late_penalty", "#dpen"]].forEach(([k, id]) => { const v = $(id).value; if (v !== "") perf[k] = +v; });   // only sent when filled in
     const visibility = $("#dtvis").value;
     const shares = visibility === "shared" ? [...document.querySelectorAll("[data-dshare]:checked")].map(c => c.dataset.dshare) : [];
     if (visibility === "shared" && !shares.length) return toast("Select at least one person to share this task with.");
     if (visibility === "team" && !tid) return toast("Select a team for a team-visible task.");
-    const r = await sb.from("tasks").insert({ project_id: pids[0] || null, team_id: tid, ...perf, title, type: $("#dty").value, priority: $("#dtpr").value || null, description: $("#dtde").value.trim(), section: S.newSec || "", assignee_id: null, start_date: sd0, due_date: due, visibility, status: "draft" }).select().single();
+    if (label && pids[0]) {
+      const labelProject = S.projects.find(x => x.id === pids[0]);
+      if (labelProject) {
+        const currentLabels = projectLabels(labelProject).filter(x => x !== "Unlabelled");
+        if (!currentLabels.includes(label)) {
+          const updatedLabels = [...currentLabels, label];
+          const lr = await sb.from("projects").update({ sections: updatedLabels }).eq("id", labelProject.id);
+          if (lr.error) return toast("Could not save the project label: " + lr.error.message);
+          labelProject.sections = updatedLabels;
+        }
+      }
+    }
+    const r = await sb.from("tasks").insert({ project_id: pids[0] || null, team_id: tid, ...perf, title, type: $("#dty").value, priority: $("#dtpr").value || null, description: $("#dtde").value.trim(), section: label || "", board_status: "To do", assignee_id: null, start_date: sd0, due_date: due, visibility, status: "draft" }).select().single();
     if (r.error) return toast(r.error.message);
     S.tasks.push(r.data);
     if (shares.length) {
@@ -961,12 +1095,52 @@ async function doCreate(kind, btn) {
     toast(aid ? "Task created and assigned." : "Saved as a draft. Assign it to create it.");
   } finally { btn.disabled = false; }
 }
-document.addEventListener("click", e => {
+document.addEventListener("click", async e => {
+  if (e.target && e.target.id === "saveRepeat") {
+    const t = S.tasks.find(a => a.id === S.open); if (!t) return;
+    const frequency = $("#repeatFreq").value;
+    if (frequency === "none") {
+      const saved = await patch(t.id, { recurrence_rule: null, recurrence_series_id: null, recurrence_instance_date: null });
+      if (saved) { toast("Repeat schedule removed."); openP(t.id); }
+      return;
+    }
+    if (t.parent_id) return toast("Recurring schedules are available for top-level tasks only.");
+    if (!t.due_date) return toast("Set a due date before enabling a repeat schedule.");
+    const interval = Math.max(1, Math.min(365, parseInt($("#repeatInterval").value,10)||1));
+    const weekdays = [...document.querySelectorAll("[data-repeat-day]:checked")].map(x=>Number(x.dataset.repeatDay));
+    if (frequency === "weekly" && !weekdays.length) return toast("Select at least one weekday for a weekly repeat.");
+    const endDate = $("#repeatEnd").value || null;
+    if (endDate && endDate < t.due_date) return toast("Repeat end date cannot be before the task due date.");
+    const rule = { frequency, interval, weekdays: frequency === "weekly" ? weekdays : [], day_of_month: frequency === "monthly" ? Number(t.due_date.slice(8,10)) : null, end_date: endDate };
+    const saved = await patch(t.id, { recurrence_rule: rule, recurrence_series_id: t.recurrence_series_id || String(t.id), recurrence_instance_date: t.recurrence_instance_date || t.due_date });
+    if (saved) { toast("Repeat schedule saved."); openP(t.id); }
+    return;
+  }
+
   const g = s => e.target.closest(s), m = $("#cmenu"); let x;
   { const am = $("#acctMenu"); if (g("#acctBtn")) { am.classList.toggle("hide"); return; } if (am && (!g("#acct") || g("#out") || g("#pwd"))) am.classList.add("hide"); }
   if ((x = g("[data-person]")) && !g(".dd")) { e.stopImmediatePropagation(); return openPerson(x.dataset.person); }   // click any avatar or Progress button
   if (e.target.id === "dlg") return closeDlg();
   if (g("#cr")) { const b = $("#cr").getBoundingClientRect(); m.style.left = Math.max(8, Math.min(b.left, innerWidth - 190)) + "px"; m.style.top = (b.bottom + 4) + "px"; return m.classList.toggle("hide"); }
+  if ((x = g("[data-label-rename]"))) {
+    e.preventDefault(); e.stopPropagation();
+    const p = proj(), oldName = x.dataset.labelRename; if (!p) return toast("Open a project before editing its labels.");
+    const next = (prompt("Rename project label:", oldName) || "").trim().slice(0, 60); if (!next || next === oldName) return;
+    if (projectLabels(p).some(n => n.toLowerCase() === next.toLowerCase())) return toast("A label with that name already exists.");
+    const labels = projectLabels(p).filter(n => n !== "Unlabelled").map(n => n === oldName ? next : n);
+    const pr = await sb.from("projects").update({ sections: labels }).eq("id", p.id); if (pr.error) return toast(pr.error.message);
+    const tr = await sb.from("tasks").update({ section: next }).eq("project_id", p.id).eq("section", oldName); if (tr.error) return toast("Label renamed, but some task labels could not be updated: " + tr.error.message);
+    p.sections = labels; S.tasks.forEach(t => { if (t.project_id === p.id && t.section === oldName) t.section = next; }); render(); return toast("Project label renamed.");
+  }
+  if ((x = g("[data-label-delete]"))) {
+    e.preventDefault(); e.stopPropagation();
+    const p = proj(), name = x.dataset.labelDelete; if (!p) return toast("Open a project before editing its labels.");
+    if (!confirm(`Delete the label "${name}"? Tasks will remain in the project and become Unlabelled.`)) return;
+    const labels = projectLabels(p).filter(n => n !== "Unlabelled" && n !== name);
+    const pr = await sb.from("projects").update({ sections: labels }).eq("id", p.id); if (pr.error) return toast(pr.error.message);
+    const tr = await sb.from("tasks").update({ section: "" }).eq("project_id", p.id).eq("section", name); if (tr.error) return toast("Label deleted, but some tasks could not be unlabelled: " + tr.error.message);
+    p.sections = labels; S.tasks.forEach(t => { if (t.project_id === p.id && t.section === name) t.section = ""; }); render(); return toast("Label deleted. Tasks were kept.");
+  }
   if ((x = g("[data-addpop]"))) return openCreate("task", { pid: (proj() || {}).id, section: x.dataset.addpop, mine: S.scope === "mine" });
   if ((x = g("[data-cnew]"))) return openCreate(x.dataset.cnew, { mine: !!x.dataset.cmine, pid: x.dataset.cmine ? undefined : (proj() || {}).id });
   if (!g("#cmenu")) m.classList.add("hide");
@@ -982,7 +1156,7 @@ document.addEventListener("keydown", e => {
 function render() {
   const p = proj(), mine = S.scope === "mine";
   $("#sb").innerHTML = `<div class="br">Tasklane</div><button class="btn p" id="cr" type="button" aria-haspopup="menu">＋ Create</button>
-    <div class="pjrow"><button class="pj ${mine ? "on" : ""}" data-sc="mine">✓ My tasks</button><button class="plus" data-cnew="task" data-cmine="1" aria-label="New task" title="New task">＋</button></div><button class="pj ${S.scope === "inbox" ? "on" : ""}" data-sc="inbox">✉ Inbox${(S.notifs.filter(n => !n.read).length + urgent()) ? `<em>${S.notifs.filter(n => !n.read).length + urgent()}</em>` : ""}</button><button class="pj ${S.scope === "teams" ? "on" : ""}" data-sc="teams">♧ Teams</button><button class="pj ${S.scope === "portfolio" ? "on" : ""}" data-sc="portfolio">▤ Portfolio</button><button class="pj ${S.scope === "indep" ? "on" : ""}" data-sc="indep">◌ Independent tasks</button>${inAnyGroup() ? `<button class="pj ${S.scope === "people" ? "on" : ""}" data-sc="people">◔ People &amp; progress</button>` : ""}<div class="sh pjrow" style="justify-content:space-between">Projects<button class="plus" data-cnew="project" aria-label="New project" title="New project">＋</button></div>` +
+    <div class="pjrow"><button class="pj ${mine ? "on" : ""}" data-sc="mine">✓ My tasks</button><button class="plus mytasks-plus" data-cnew="task" data-cmine="1" aria-label="New task" title="New task">＋</button></div><button class="pj ${S.scope === "inbox" ? "on" : ""}" data-sc="inbox">✉ Inbox${(S.notifs.filter(n => !n.read).length + urgent()) ? `<em>${S.notifs.filter(n => !n.read).length + urgent()}</em>` : ""}</button><button class="pj ${S.scope === "teams" ? "on" : ""}" data-sc="teams">♧ Teams</button><button class="pj ${S.scope === "portfolio" ? "on" : ""}" data-sc="portfolio">▤ Portfolio</button><button class="pj ${S.scope === "indep" ? "on" : ""}" data-sc="indep">◌ Independent tasks</button>${inAnyGroup() ? `<button class="pj ${S.scope === "people" ? "on" : ""}" data-sc="people">◔ People &amp; progress</button>` : ""}<div class="sh pjrow projects-heading" style="justify-content:space-between">Projects<button class="plus projects-plus" data-cnew="project" aria-label="New project" title="New project">＋</button></div>` +
     '<input id="pq" type="search" placeholder="Search projects" aria-label="Search projects" autocomplete="off" value="' + esc(S.projQ || "") + '"><div id="pjlist">' + projList() + "</div>" +
     "";
   $("#title").textContent = mine ? "My tasks" : S.scope === "inbox" ? "Inbox" : S.scope === "teams" ? "Teams" : S.scope === "portfolio" ? "Portfolio" : S.scope === "indep" ? "Independent tasks" : S.scope === "people" ? "People & progress" : p ? p.name : "";
@@ -998,8 +1172,8 @@ function render() {
   } else if (p) {
     const L = all.filter(t => inP(t, p.id));
     h = S.view === "board" ? board(p, L) : S.view === "cal" ? cal(L) : S.view === "time" ? tl(L, p) : S.view === "dash" ? dash(L, p) : S.view === "team" ? teamTab(p) : S.view === "files" ? filesView(S.tasks.filter(t => inP(t, p.id))) :
-      secs(p).map(s => grp(s, L.filter(t => secOf(t, p) === s)) + addBox(s)).join("") +
-        `<input class="ar" id="ns" placeholder="+ Add section" aria-label="Add section">`;
+      [...projectLabels(p), ...([...new Set(L.map(t => listLabelOf(t, p)))].filter(x => !projectLabels(p).includes(x)))].map(s => projectLabelGroup(s, L.filter(t => listLabelOf(t, p) === s))).join("") +
+        `<div class="addtask"><input class="ar" id="ns" placeholder="+ Create project label" aria-label="Create project label"></div>`;
   } else h = '<div class="empty">Create your first project in the sidebar.</div>';
   $("#main").innerHTML = h; enhance($("#main")); paintAcct();
 }
@@ -1022,6 +1196,19 @@ function crumbsHtml(t) {
     path.map(x => `<button data-open="${x.id}" title="${esc(x.title)}">${esc(x.title)}</button>${sep}`).join("") +
     `<b title="${esc(t.title)}">${esc(t.title)}</b></nav>`;
 }
+function repeatSettingsHtml(t) {
+  const r = t.recurrence_rule || {}, freq = r.frequency || "none";
+  const weekdays = Array.isArray(r.weekdays) ? r.weekdays.map(Number) : [];
+  const dayNames = [[0,"Sun"],[1,"Mon"],[2,"Tue"],[3,"Wed"],[4,"Thu"],[5,"Fri"],[6,"Sat"]];
+  return `<div class="repeat-settings">
+    <div class="fr2"><div class="fc"><span>Repeat</span><select id="repeatFreq"><option value="none" ${freq==="none"?"selected":""}>Never</option><option value="daily" ${freq==="daily"?"selected":""}>Daily</option><option value="weekly" ${freq==="weekly"?"selected":""}>Weekly</option><option value="monthly" ${freq==="monthly"?"selected":""}>Monthly</option></select></div>
+    <div class="fc"><span>Every</span><div style="display:flex;gap:5px;align-items:center"><input id="repeatInterval" type="number" min="1" max="365" value="${Math.max(1,Number(r.interval)||1)}" style="width:65px"><span id="repeatUnitLabel">${freq==="weekly"?"week(s)":freq==="monthly"?"month(s)":"day(s)"}</span></div></div></div>
+    <div id="repeatWeekdays" class="fc ${freq==="weekly"?"":"hide"}"><span>Repeat on</span><div class="repeat-days">${dayNames.map(([n,label])=>`<label><input type="checkbox" data-repeat-day="${n}" ${weekdays.includes(n)?"checked":""}> ${label}</label>`).join("")}</div></div>
+    <div class="fc"><span>End repeat (optional)</span><input id="repeatEnd" type="date" value="${r.end_date||""}"></div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><button class="btn p" id="saveRepeat" type="button">Save repeat</button><span class="due">Next task is created automatically when this task is completed.</span></div>
+  </div>`;
+}
+
 function openP(id) {
   $("#dlg").classList.add("hide");
   const t = S.tasks.find(x => x.id === id); if (!t) return;
@@ -1037,6 +1224,7 @@ function openP(id) {
   <input class="pt" data-f="title" value="${esc(t.title)}" aria-label="Task name" ${mine ? "" : "disabled title=\"Only the task creator can rename this task\""}>
   <div class="fc" style="margin:8px 0"><span>Assignee</span><div style="display:flex;gap:6px;align-items:center">${combo("assigneeChoice", t.assignee_id)}<button class="btn" id="assignTask" type="button">Assign</button></div></div>
   <div class="fr2"><div class="fc"><span>Start date</span><input type="date" data-f="start_date" value="${t.start_date || ""}" aria-label="Start date"></div><div class="fc"><span>Due date</span><input type="date" data-f="due_date" value="${t.due_date || ""}" aria-label="Due date"></div></div>
+  ${t.parent_id ? '<div class="due">Recurring schedules are available for top-level tasks.</div>' : `<div class="fc" style="margin:8px 0"><span>Recurring task</span>${repeatSettingsHtml(t)}</div>`}
   <div class="fc" style="margin:8px 0"><span>Description</span><div style="position:relative"><textarea id="taskDesc" data-f="description" rows="3" placeholder="What is this task about? Type @ to mention someone">${esc(t.description)}</textarea><ul id="pmd" class="dd" role="listbox" hidden></ul></div></div>
   <details class="more"><summary>More options</summary><div class="more-body">
     <div class="fr2"><div class="fc"><span>Project</span><div class="pjchk">${S.projects.map(x => `<label><input type="checkbox" data-tproj="${x.id}" ${inP(t, x.id) ? "checked" : ""} ${x.id === t.project_id ? "disabled" : ""}>${esc(x.name)}</label>`).join("")}</div></div>
@@ -1047,7 +1235,7 @@ function openP(id) {
     <div class="due" style="margin-top:6px">Performance points: given when the task is completed, plus a bonus per day early or minus a penalty per day late.</div>
     <div class="fr2"><div class="fc"><span>Points on completion</span><input type="number" data-f="points" min="0" step="1" value="${t.points ?? ""}" ${mine ? "" : "disabled"}></div><div class="fc"><span>Bonus per day early</span><input type="number" data-f="early_bonus" min="0" step="0.5" value="${t.early_bonus ?? ""}" ${mine ? "" : "disabled"}></div></div>
     <div class="fc"><span>Penalty per day late</span><input type="number" data-f="late_penalty" min="0" step="0.5" value="${t.late_penalty ?? ""}" ${mine ? "" : "disabled"}></div>
-    <div class="fr2"><div class="fc"><span>Section</span><select data-f="section">${opts(secs(p), secOf(t, p))}</select></div>
+    <div class="fr2"><div class="fc"><span>Project label</span><select data-f="section">${opts(["", ...projectLabels(p).filter(x => x !== "Unlabelled")], t.section || "", ["Unlabelled", ...projectLabels(p).filter(x => x !== "Unlabelled")])}</select></div>
       <div class="fc"><span>Owner</span>${mine ? `<div style="display:flex;gap:6px;align-items:center"><div style="flex:1;min-width:0"><select id="ownSel" aria-label="New owner">${S.users.map(u => `<option value="${u.id}" ${u.id === t.created_by ? "selected" : ""}>${esc(u.name)}${u.id === t.created_by ? " (current owner)" : ""}</option>`).join("")}</select></div><button class="btn" id="ownGo" type="button">Transfer ownership</button></div>` : `<div>${esc((U(t.created_by) || {}).name || "Unknown")}</div>`}</div></div>
     <div class="fc ${t.visibility === "shared" ? "" : "hide"}" id="shareRow" style="margin:8px 0"><span>Share with · access</span><div id="shr" class="due">Loading…</div></div>
     <div class="fc" style="margin:8px 0"><span>Collaborators · follow this task and receive updates</span><div id="collabs" class="pjchk due">Loading…</div></div>
@@ -1200,12 +1388,38 @@ document.addEventListener("click", async e => {
     return;
   }
   if (g("#mkTeam")) {
+    const btn = g("#mkTeam");
     const name = $("#tn").value.trim(); if (!name) return toast("Enter a team name.");
     if (S.teams.some(x => x.name.toLowerCase() === name.toLowerCase())) return toast("A team with that name already exists. Please choose a unique name.");
     const ids = [...document.querySelectorAll("[data-tm]:checked")].map(c => c.dataset.tm);
-    const r = await sb.from("teams").insert({ name }).select().single(); if (r.error) return toast(r.error.message);
-    const m = await sb.from("team_members").insert([S.me.id, ...ids].map(user_id => ({ team_id: r.data.id, user_id })));
-    if (m.error) toast(m.error.message); else toast("Team created"); return load();
+    const rawEmails = $("#teamInviteEmails")?.value || "";
+    const emails = [...new Set(rawEmails.split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(Boolean))];
+    const invalid = emails.filter(e => !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e));
+    if (invalid.length) return toast("Please check these email addresses: " + invalid.join(", "));
+    btn.disabled = true; btn.textContent = "Creating team…";
+    try {
+      const invitedIds = [];
+      for (const email of emails) {
+        const existing = S.users.find(u => u.email.toLowerCase() === email);
+        if (existing) { invitedIds.push(existing.id); continue; }
+        const res = await sb.functions.invoke("invite-task-assignee", { body: { email } });
+        if (res.error || !res.data || !res.data.user_id) {
+          const msg = res.error ? await fnErr(res.error) : "Could not invite " + email + ".";
+          toast(msg); return;
+        }
+        invitedIds.push(res.data.user_id);
+        if (!S.users.some(u => u.id === res.data.user_id)) {
+          const pr = await sb.from("profiles").select("*").eq("id", res.data.user_id).maybeSingle();
+          if (pr.data) S.users.push(pr.data);
+        }
+      }
+      const allIds = [...new Set([S.me.id, ...ids, ...invitedIds])];
+      const r = await sb.from("teams").insert({ name }).select().single();
+      if (r.error) return toast(r.error.message);
+      const m = await sb.from("team_members").insert(allIds.map(user_id => ({ team_id: r.data.id, user_id })));
+      if (m.error) return toast("Team was created, but adding members failed: " + m.error.message);
+      toast("Team created and " + (allIds.length - 1) + " member(s) added."); return load();
+    } finally { btn.disabled = false; btn.textContent = "Create independent team"; }
   }
   if ((x = g("[data-addmem]"))) {
     const tid = x.dataset.addmem, sel = document.querySelector(`[data-addsel="${tid}"]`), uid = sel && sel.value;
@@ -1317,6 +1531,12 @@ document.addEventListener("click", async e => {
 
 document.addEventListener("change", e => {
   const el = e.target, f = el.dataset.f;
+  if (el.id === "repeatFreq") {
+    const weekly = el.value === "weekly";
+    $("#repeatWeekdays").classList.toggle("hide", !weekly);
+    $("#repeatUnitLabel").textContent = el.value === "weekly" ? "week(s)" : el.value === "monthly" ? "month(s)" : "day(s)";
+    return;
+  }
   if (el.id === "impFile") return impLoad(el.files && el.files[0]);
   if (el.dataset.pset) return setProjSetting(el.dataset.pset, el.value);
   if (el.id === "dtvis") { $("#dtshareRow").classList.toggle("hide", el.value !== "shared"); return; }
@@ -1361,7 +1581,7 @@ document.addEventListener("keydown", async e => {
   }
   if (el.dataset.add !== undefined) { el.value = ""; addTask(v, el.dataset.add); }
   else if (el.id === "ns") {
-    const p = proj(); p.sections = [...secs(p), v]; el.value = "";
+    const p = proj(); const labels = projectLabels(p).filter(x => x !== "Unlabelled"); if (!labels.includes(v)) p.sections = [...labels, v]; el.value = "";
     const r = await sb.from("projects").update({ sections: p.sections }).eq("id", p.id);
     if (r.error) toast(r.error.message); render();
   } else if (el.id === "np") {
@@ -1404,8 +1624,14 @@ document.addEventListener("drop", e => {
     return patch(t.id, { due_date: nd, ...shift });
   }
   if (!p) return;
+  const target = c.dataset.col;
+  if (!BOARD_STATUSES.includes(target)) return;
+  if (target === "Done" && !t.done) {
+    if (!canDone(t)) return toast("Only the assignee or creator can move this task to Done.");
+    const pending = depsOf(t).filter(x => !x.done); if (pending.length) return toast("Blocked: finish " + pending.map(x => '"' + x.title + '"').join(", ") + " first.");
+  }
   const pos = Math.max(0, ...S.tasks.filter(x => x.project_id === p.id).map(x => x.position || 0)) + 1;
-  patch(t.id, { section: c.dataset.col, position: pos });
+  patch(t.id, { board_status: target, done: target === "Done", position: pos });
 });
 
 document.addEventListener("toggle", e => {        // remember which team member lists are open across re-renders
