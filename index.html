@@ -176,6 +176,10 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 #pq{width:100%;box-sizing:border-box;margin:4px 0 6px}
 .av[data-person]{cursor:pointer}.av[data-person]:hover{box-shadow:0 0 0 2px var(--ac)}
 .kp{border-left:4px solid var(--ln)}
+#acct{position:relative;flex:none;margin-left:6px}
+#acctBtn{width:36px;height:36px;border-radius:50%;border:0;color:#fff;font-weight:700;font-size:16px;cursor:pointer}
+#acctBtn:hover{box-shadow:0 0 0 3px var(--ac2)}
+#acctMenu{position:absolute;right:0;top:calc(100% + 8px);min-width:230px;background:var(--sf);border:1px solid var(--ln);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:14px;display:grid;gap:8px;z-index:30}
 </style></head>
 <body>
 <section id="auth" class="hide">
@@ -190,7 +194,7 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 <div class="app hide" id="app">
   <aside id="sb"></aside>
   <main>
-    <header><h1 id="title"></h1><input id="q" type="search" placeholder="Search tasks" aria-label="Search tasks"></header>
+    <header><h1 id="title"></h1><input id="q" type="search" placeholder="Search tasks" aria-label="Search tasks"><div id="acct"></div></header>
     <div id="tabs"></div>
     <div id="main"><div class="empty">Loading your workspace…</div></div>
   </main>
@@ -306,6 +310,8 @@ function enhance(root) {
     const list = q => { ul.innerHTML = [...sel.options].filter(o => !q || o.text.toLowerCase().includes(q)).slice(0, 60).map(o => `<li role="option" data-v="${esc(o.value)}" class="${o.value === sel.value ? "on" : ""}">${esc(o.text)}</li>`).join("") || "<li>No match</li>"; ul.hidden = false; };
     i.value = cur();
     i.addEventListener("focus", () => { i.select(); list(""); });
+    i.addEventListener("mousedown", () => { i._was = !ul.hidden; });
+    i.addEventListener("click", () => { if (i._was) { ul.hidden = true; i.blur(); } i._was = false; });   // second click closes it
     i.addEventListener("input", () => list(i.value.trim().toLowerCase()));
     i.addEventListener("blur", () => { ul.hidden = true; i.value = cur(); });
     i.addEventListener("keydown", ev => {
@@ -328,6 +334,8 @@ function enhMulti(box) {
   const list = q => { ul.innerHTML = items().map((x, k) => ({ x, k })).filter(o => !q || o.x.t.toLowerCase().includes(q)).slice(0, 80).map(o => `<li role="option" data-k="${o.k}" style="${o.x.cb.disabled ? "opacity:.6" : ""}">${o.x.cb.checked ? "✓ " : "&nbsp;&nbsp;&nbsp;"}${esc(o.x.t)}</li>`).join("") || "<li>No match</li>"; ul.hidden = false; };
   i.placeholder = "Select…"; i.value = sum(); i.title = names().join(", ");
   i.addEventListener("focus", () => { i.value = ""; i.placeholder = sum() || "Search…"; list(""); });
+  i.addEventListener("mousedown", () => { i._was = !ul.hidden; });
+  i.addEventListener("click", () => { if (i._was) { ul.hidden = true; i.blur(); } i._was = false; });   // second click closes it
   i.addEventListener("input", () => list(i.value.trim().toLowerCase()));
   i.addEventListener("blur", () => { ul.hidden = true; i.placeholder = "Select…"; i.value = sum(); i.title = names().join(", "); });
   i.addEventListener("keydown", ev => {
@@ -758,12 +766,21 @@ const teamCard = (t, p) => {
     ${ids.map(id => `<div class="row" style="cursor:default">${av(id)}<span class="ti">${esc(U(id).name)} <span class="due">${esc(U(id).email)}</span></span><span class="due">${open(id)} open</span><button class="btn" data-person="${id}" style="font-size:13px;padding:2px 8px">Progress</button>${own && id !== t.created_by && base.includes(id) ? `<button class="btn d" data-rmmem="${t.id}|${id}" aria-label="Remove ${esc(U(id).name)}">Remove</button>` : ""}</div>`).join("")}
     ${own ? `<div style="display:flex;gap:6px;margin-top:10px"><div style="flex:1;min-width:0"><select data-addsel="${t.id}" aria-label="Person to add"><option value="">Select a person to add…</option>${rest.map(u => `<option value="${u.id}">${esc(u.name)} · ${esc(u.email)}</option>`).join("")}</select></div><button class="btn p" data-addmem="${t.id}" type="button">Add to team</button></div>` : ""}</details></div>`;
 };
+async function setProjSetting(k, v) {                 // owner changes the visibility or the team of an existing project
+  const pj = proj(); if (!pj) return;
+  if (pj.created_by !== S.me.id) { toast("Only the project owner can change this."); return render(); }
+  if (k === "visibility" && v === "private" && pj.visibility === "public" && !confirm("Make this project private? People who are not in its team, not assigned a task and not a collaborator will no longer see it.")) return render();
+  const r = await sb.from("projects").update({ [k]: v || null }).eq("id", pj.id);
+  if (r.error) { toast(r.error.message); return render(); }
+  pj[k] = v || null; S.ctx = null; render(); toast("Saved ✓ Project " + (k === "visibility" ? "visibility" : "team") + " updated");
+}
 const teamTab = p => {
-  const tm = S.teams.find(t => t.id === p.team_id) || { name: "Project team (people assigned tasks)", team_members: [], created_by: null }, vis = { public: "Public", team: "Team only", private: "Private" }[p.visibility] || "Public";
+  const tm = S.teams.find(t => t.id === p.team_id) || { name: "Project team (people assigned tasks)", team_members: [], created_by: null }, vis = p.visibility === "public" ? "Public" : "Private";
   const owner = p.created_by === S.me.id
-    ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="due">Project owner</span><div style="min-width:230px"><select id="ownProjSel" aria-label="New project owner">${S.users.map(u => `<option value="${u.id}" ${u.id === p.created_by ? "selected" : ""}>${esc(u.name)}${u.id === p.created_by ? " (current owner)" : ""}</option>`).join("")}</select></div><button class="btn" id="ownProjGo" data-pid="${p.id}" type="button">Transfer ownership</button></div><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="due">Change project visibility</span><select id="projectVisibilitySelect" aria-label="Project visibility"><option value="public" ${p.visibility === "public" ? "selected" : ""}>Public</option><option value="private" ${p.visibility === "private" ? "selected" : ""}>Private</option></select><button class="btn p" id="saveProjectVisibility" data-pid="${p.id}" type="button">Save visibility</button></div>`
+    ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="due">Project owner</span><div style="min-width:230px"><select id="ownProjSel" aria-label="New project owner">${S.users.map(u => `<option value="${u.id}" ${u.id === p.created_by ? "selected" : ""}>${esc(u.name)}${u.id === p.created_by ? " (current owner)" : ""}</option>`).join("")}</select></div><button class="btn" id="ownProjGo" data-pid="${p.id}" type="button">Transfer ownership</button></div>`
     : `<div class="due" style="margin-bottom:10px">Project owner: ${esc((U(p.created_by) || {}).name || "Unknown")}</div>`;
-  return owner + `<div class="due" style="margin-bottom:10px">Visibility: ${vis}${p.start_date || p.end_date ? " · " + (p.start_date ? fd(p.start_date) : "?") + " to " + (p.end_date ? fd(p.end_date) : "?") : ""}. The team is everyone in the project team plus everyone assigned a task in this project.</div><div class="two" style="margin-top:0">${teamCard(tm, p)}</div>`;
+  const settings = p.created_by === S.me.id ? `<div class="fr2" style="margin:0 0 12px"><div class="fc"><span>Project visibility</span><select data-pset="visibility" aria-label="Project visibility"><option value="public" ${p.visibility === "public" ? "selected" : ""}>Public: everyone in Tasklane</option><option value="private" ${p.visibility !== "public" ? "selected" : ""}>Private: specific teams and project members</option></select></div><div class="fc"><span>Project team</span><select data-pset="team_id" aria-label="Project team"><option value="">No team: show the people assigned tasks</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === p.team_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></div>` : "";
+  return owner + settings + `<div class="due" style="margin-bottom:10px">Visibility: ${vis}${p.start_date || p.end_date ? " · " + (p.start_date ? fd(p.start_date) : "?") + " to " + (p.end_date ? fd(p.end_date) : "?") : ""}. The team is everyone in the project team plus everyone assigned a task in this project.</div><div class="two" style="margin-top:0">${teamCard(tm, p)}</div>`;
 };
 const teamsView = () => `<div class="pnl"><h3>Create a team</h3><input id="tn" placeholder="Team name" aria-label="Team name" style="width:100%;box-sizing:border-box"> <details class="member-picker"><summary>Select team members (optional)</summary><div class="member-options">${S.users.filter(u => u.id !== S.me.id).map(u => `<label><input type="checkbox" data-tm="${u.id}"> <span>${esc(u.name)} <span class="due">(${esc(u.email)})</span></span></label>`).join("") || `<span class="due">No other registered members yet.</span>`}</div></details><div class="due" style="margin-bottom:8px">You will automatically be included in the team. Choose only the members you need.</div><button class="btn p" id="mkTeam">Create team</button></div><div class="two">` +
   (S.teams.map(t => teamCard(t)).join("") || '<div class="empty">No teams yet.</div>') + "</div>";
@@ -856,6 +873,10 @@ async function openFile(id) {
 
 /* ---------- Global Create menu + dialogs ---------- */
 const closeDlg = () => $("#dlg").classList.add("hide");
+function paintAcct() {
+  const el = $("#acct"); if (!el || !S.me) return; const u = U(S.me.id) || {}, nm = u.name || S.me.email || "?", m = $("#acctMenu"), open = !!m && !m.classList.contains("hide");
+  el.innerHTML = `<button id="acctBtn" type="button" aria-label="Account menu" aria-haspopup="menu" title="${esc(S.me.email)}" style="background:${esc(u.color || "#0E8F7E")}">${esc(nm[0].toUpperCase())}</button><div id="acctMenu" class="${open ? "" : "hide"}" role="menu"><b>${esc(nm)}</b><div class="due" style="word-break:break-all">${esc(S.me.email)}</div><button class="btn" id="pwd" type="button">Reset password</button><button class="btn" id="out" type="button">Sign out</button></div>`;
+}
 function openCreate(kind, o = {}) {
   $("#cmenu").classList.add("hide");
   if (kind === "import") return openImport();
@@ -865,7 +886,7 @@ function openCreate(kind, o = {}) {
     ? `<div class="wc task-create"><h1>New project</h1><input id="dpn" placeholder="Project name (must be unique)" aria-label="Project name">
        <div class="fr2"><div class="fc"><span>Start date</span><input type="date" id="dps" value="${today()}" aria-label="Project start date"></div><div class="fc"><span>End date</span><input type="date" id="dpe" aria-label="Project end date"></div></div>
        <details class="more"><summary>More options</summary><div class="more-body">
-       <div class="fr2"><div class="fc"><span>Visibility</span><select id="dpv" aria-label="Visibility"><option value="public">Public: everyone in the workspace</option><option value="team">Team: only the project team</option><option value="private">Private: only me and people assigned a task</option></select></div>
+       <div class="fr2"><div class="fc"><span>Visibility</span><select id="dpv" aria-label="Visibility"><option value="public">Public: everyone in Tasklane</option><option value="private">Private: specific teams and project members</option></select></div>
          <div class="fc"><span>Existing team (optional)</span><select id="dpt" aria-label="Team"><option value="">No team: show the people assigned tasks</option>${S.teams.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></div></div>
        <div class="fc"><span>Or create a new team for this project</span><input id="dpnt" placeholder="New team name (must be unique)" aria-label="New team name"></div>
        <div class="fc" style="margin-top:10px"><span>New team members</span><div class="pjchk">${S.users.filter(u => u.id !== S.me.id).map(u => `<label><input type="checkbox" data-dpmem="${u.id}">${esc(u.name)}</label>`).join("") || '<span class="due">No other people yet.</span>'}</div></div>
@@ -942,6 +963,7 @@ async function doCreate(kind, btn) {
 }
 document.addEventListener("click", e => {
   const g = s => e.target.closest(s), m = $("#cmenu"); let x;
+  { const am = $("#acctMenu"); if (g("#acctBtn")) { am.classList.toggle("hide"); return; } if (am && (!g("#acct") || g("#out") || g("#pwd"))) am.classList.add("hide"); }
   if ((x = g("[data-person]")) && !g(".dd")) { e.stopImmediatePropagation(); return openPerson(x.dataset.person); }   // click any avatar or Progress button
   if (e.target.id === "dlg") return closeDlg();
   if (g("#cr")) { const b = $("#cr").getBoundingClientRect(); m.style.left = Math.max(8, Math.min(b.left, innerWidth - 190)) + "px"; m.style.top = (b.bottom + 4) + "px"; return m.classList.toggle("hide"); }
@@ -962,9 +984,9 @@ function render() {
   $("#sb").innerHTML = `<div class="br">Tasklane</div><button class="btn p" id="cr" type="button" aria-haspopup="menu">＋ Create</button>
     <div class="pjrow"><button class="pj ${mine ? "on" : ""}" data-sc="mine">✓ My tasks</button><button class="plus" data-cnew="task" data-cmine="1" aria-label="New task" title="New task">＋</button></div><button class="pj ${S.scope === "inbox" ? "on" : ""}" data-sc="inbox">✉ Inbox${(S.notifs.filter(n => !n.read).length + urgent()) ? `<em>${S.notifs.filter(n => !n.read).length + urgent()}</em>` : ""}</button><button class="pj ${S.scope === "teams" ? "on" : ""}" data-sc="teams">♧ Teams</button><button class="pj ${S.scope === "portfolio" ? "on" : ""}" data-sc="portfolio">▤ Portfolio</button><button class="pj ${S.scope === "indep" ? "on" : ""}" data-sc="indep">◌ Independent tasks</button>${inAnyGroup() ? `<button class="pj ${S.scope === "people" ? "on" : ""}" data-sc="people">◔ People &amp; progress</button>` : ""}<div class="sh pjrow" style="justify-content:space-between">Projects<button class="plus" data-cnew="project" aria-label="New project" title="New project">＋</button></div>` +
     '<input id="pq" type="search" placeholder="Search projects" aria-label="Search projects" autocomplete="off" value="' + esc(S.projQ || "") + '"><div id="pjlist">' + projList() + "</div>" +
-    `<div class="me">Signed in as ${esc(S.me.email)}<br><button class="btn" id="pwd" style="margin-top:6px">Reset password</button> <button class="btn" id="out" style="margin-top:6px">Sign out</button></div>`;
+    "";
   $("#title").textContent = mine ? "My tasks" : S.scope === "inbox" ? "Inbox" : S.scope === "teams" ? "Teams" : S.scope === "portfolio" ? "Portfolio" : S.scope === "indep" ? "Independent tasks" : S.scope === "people" ? "People & progress" : p ? p.name : "";
-  $("#tabs").innerHTML = (mine || p) ? (mine ? [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["files", "Files"]] : [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["time", "Timeline"], ["dash", "Dashboard"], ["team", "Project Members"], ["files", "Files"]]).map(([k, l]) => `<button class="${curView() === k ? "on" : ""}" data-view="${k}">${l}</button>`).join("") + '<button class="btn" id="expBtn" style="margin:4px 8px 4px auto">Export</button>' + (p && p.created_by === S.me.id ? '<button class="btn" id="renP" style="margin:4px 0">Rename project</button><button class="btn d" id="delP" style="margin:4px 0">Delete project</button>' : "") : "";
+  $("#tabs").innerHTML = (mine || p) ? (mine ? [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["files", "Files"]] : [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["time", "Timeline"], ["dash", "Dashboard"], ["team", "Team"], ["files", "Files"]]).map(([k, l]) => `<button class="${curView() === k ? "on" : ""}" data-view="${k}">${l}</button>`).join("") + '<button class="btn" id="expBtn" style="margin:4px 8px 4px auto">Export</button>' + (p && p.created_by === S.me.id ? '<button class="btn" id="renP" style="margin:4px 0">Rename project</button><button class="btn d" id="delP" style="margin:4px 0">Delete project</button>' : "") : "";
   const q = S.q.toLowerCase();
   const all = S.tasks.filter(t => !t.parent_id && t.title.toLowerCase().includes(q));
   let h;
@@ -979,7 +1001,7 @@ function render() {
       secs(p).map(s => grp(s, L.filter(t => secOf(t, p) === s)) + addBox(s)).join("") +
         `<input class="ar" id="ns" placeholder="+ Add section" aria-label="Add section">`;
   } else h = '<div class="empty">Create your first project in the sidebar.</div>';
-  $("#main").innerHTML = h; enhance($("#main"));
+  $("#main").innerHTML = h; enhance($("#main")); paintAcct();
 }
 
 /* ---------- task panel ---------- */
@@ -1203,28 +1225,6 @@ document.addEventListener("click", async e => {
     const r = await sb.from("tasks").update({ created_by: nid }).eq("id", t.id); if (r.error) return toast(r.error.message);
     await load(); if (S.tasks.some(a => a.id === t.id)) openP(t.id); else closeP(); return toast("Ownership transferred.");
   }
-  if (g("#saveProjectVisibility")) {
-    const pid = $("#saveProjectVisibility").dataset.pid;
-    const pj = S.projects.find(a => a.id === pid);
-    if (!pj) return toast("Project not found. Please refresh and try again.");
-    if (pj.created_by !== S.me.id) return toast("Only the project creator can change project visibility.");
-
-    const visibility = $("#projectVisibilitySelect").value;
-    if (!["public", "team", "private"].includes(visibility))
-      return toast("Please select a valid project visibility.");
-    if (visibility === "team" && !pj.team_id)
-      return toast("Assign a team to this project before selecting Team visibility.");
-    if (visibility === pj.visibility)
-      return toast("Project visibility is already set to this option.");
-
-    const r = await sb.from("projects").update({ visibility }).eq("id", pid).select("id, visibility").maybeSingle();
-    if (r.error) return toast("Could not update project visibility: " + r.error.message);
-    if (!r.data) return toast("No project was updated. Please check your Supabase project UPDATE policy.");
-
-    pj.visibility = r.data.visibility;
-    render();
-    return toast("Project visibility updated successfully.");
-  }
   if (g("#ownProjGo")) {
     const pid = $("#ownProjGo").dataset.pid, pj = S.projects.find(a => a.id === pid), nid = $("#ownProjSel").value;
     if (!pj || nid === pj.created_by) return toast("Choose a different person to transfer ownership to.");
@@ -1318,6 +1318,7 @@ document.addEventListener("click", async e => {
 document.addEventListener("change", e => {
   const el = e.target, f = el.dataset.f;
   if (el.id === "impFile") return impLoad(el.files && el.files[0]);
+  if (el.dataset.pset) return setProjSetting(el.dataset.pset, el.value);
   if (el.id === "dtvis") { $("#dtshareRow").classList.toggle("hide", el.value !== "shared"); return; }
   if (el.dataset.tmem || el.dataset.share || el.dataset.collab || el.id === "fi" || el.dataset.tproj || el.dataset.tdep) return sideChange(el);
   if (!f || !S.open) return;
@@ -1428,6 +1429,8 @@ document.addEventListener("click", e => {           // breadcrumb: jump to the p
 
 document.addEventListener("click", e => { if (e.target.id === "popupOk" || e.target.id === "popup") $("#popup").classList.add("hide"); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("#popup").classList.add("hide"); });
+document.addEventListener("mousedown", e => { const i = e.target.closest && e.target.closest("input.asq"); if (i) i._was = !i.parentElement.querySelector("ul").hidden; });
+document.addEventListener("click", e => { const i = e.target.closest && e.target.closest("input.asq"); if (i && i._was) { i.parentElement.querySelector("ul").hidden = true; i.blur(); } if (i) i._was = false; });
 document.addEventListener("focusin", e => { if (e.target.classList && e.target.classList.contains("asq")) { e.target.select(); comboList(e.target); } });
 document.addEventListener("input", e => { if (e.target.classList && e.target.classList.contains("asq")) { if (!e.target.value.trim()) $("#" + e.target.dataset.for).value = ""; comboList(e.target); } });
 document.addEventListener("keydown", e => {
@@ -1435,7 +1438,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("click", e => {
   const x = e.target.closest("[data-pickuser]");
-  if (x) pickUser(x); else if (!e.target.closest(".combo")) document.querySelectorAll(".combo ul").forEach(u => u.hidden = true);
+  if (x) pickUser(x); else if (e.target.isConnected && !e.target.closest(".combo")) document.querySelectorAll(".combo ul").forEach(u => u.hidden = true);   // a redrawn list item is no longer in the page: that is not an outside click
 });
 
 sb.auth.getSession().then(({ data }) => { if (!data.session) showAuth(); if (authErr) { history.replaceState(null, "", location.pathname); toast(denyMsg(authErr)); } });
