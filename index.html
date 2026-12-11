@@ -157,7 +157,7 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 .crumbs button{border:0;background:none;color:var(--ac);cursor:pointer;padding:0;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .crumbs button:hover{text-decoration:underline}.crumbs b{color:var(--tx);font-weight:600;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ck:disabled{opacity:.35;cursor:not-allowed}
-.dd.below{top:100%;bottom:auto;margin:4px 0 0}
+.dd.below{top:100%;bottom:auto;margin:4px 0 0}.team-picker-wrap{min-width:0}.team-picker{border:1px solid var(--ln);border-radius:8px;background:var(--sf);padding:5px 8px}.team-picker input{border:0!important;outline:0!important;width:100%;padding:6px 2px!important;background:transparent!important}.team-picker .chips{margin:2px 0 4px}.team-picker .dd{bottom:auto;top:100%;margin-top:4px;max-height:190px;overflow:auto}.team-picker .dd li{cursor:pointer}
 .combo{position:relative;flex:1;min-width:0}.combo input{width:100%;box-sizing:border-box}
 .pjchk{display:flex;flex-wrap:wrap;gap:4px 14px}.pjchk label{display:flex;gap:6px;align-items:center}.pjchk input{width:auto}
 .tk{box-sizing:border-box}
@@ -390,7 +390,7 @@ async function saveNewPassword() {
   history.replaceState(null, "", location.pathname + location.search);
   toast("Password reset successfully.");
 }
-const denyMsg = m => /not on the approved|database error|not allowed/i.test(m || "") ? "This email is not on the approved list. Ask the admin to add it." : m;
+const denyMsg = m => /not on the approved|database error|not allowed|not authorized|approved list/i.test(m || "") ? "Please get this person added to the approved email list by the Tasklane admin, then try again." : m;
 const authErr = decodeURIComponent(((location.hash + location.search).match(/error_description=([^&]+)/) || [])[1] || "").replace(/\+/g, " ");
 const fnErr = async e => { try { return (await e.context.json()).error || e.message; } catch (_) { return e.message; } };
 /* Searchable dropdowns: turn every <select> into a type-to-search box, and checkbox groups into search-to-add chips */
@@ -856,6 +856,30 @@ const inbox = () => {
   const nt = S.notifs.length ? (R.length ? "<h4>Notifications</h4>" : "") + inboxN() : (R.length ? "" : inboxN());
   return rem + nt;
 };
+function teamPickerHtml(key, selected) {
+  const values = (selected || []).map(v => String(v));
+  return `<div class="combo team-picker" data-team-picker="${esc(key)}" data-picked="${esc(values.join("|"))}">
+    <div class="chips" data-team-chips>${values.map(v => { const u = U(v); const label = u ? u.name + " · " + u.email : v.startsWith("email:") ? v.slice(6) : v; return `<span class="chip">${esc(label)} <button type="button" data-team-remove="${esc(v)}" aria-label="Remove ${esc(label)}">×</button></span>`; }).join("")}</div>
+    <input class="team-member-search" type="text" autocomplete="off" placeholder="Search name or type email…" aria-label="Search team members">
+    <ul class="dd below" role="listbox" hidden></ul></div>`;
+}
+function teamPickerValues(w) { return (w.dataset.picked || "").split("|").filter(Boolean); }
+function renderTeamPicker(inp) {
+  const w = inp.closest("[data-team-picker]"); if (!w) return;
+  const q = inp.value.trim().toLowerCase(), picked = teamPickerValues(w), ul = w.querySelector("ul");
+  const users = S.users.filter(u => u.id !== S.me.id && !picked.includes(u.id) && (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))).slice(0,8);
+  let html = users.map(u => `<li role="option" data-team-pick="${esc(u.id)}">${esc(u.name)}<span>${esc(u.email)}</span></li>`).join("");
+  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(q);
+  if (valid && !S.users.some(u => u.email.toLowerCase() === q) && !picked.includes("email:"+q)) html += `<li role="option" data-team-pick="email:${esc(q)}">＋ Invite <b>${esc(q)}</b><span>Approved emails only</span></li>`;
+  ul.innerHTML = html || `<li>${q ? "No matching member. Type a valid email to invite." : "No other registered members."}</li>`;
+  ul.hidden = false;
+}
+function updateTeamPicker(w, values) {
+  w.dataset.picked = values.join("|");
+  const chips = w.querySelector("[data-team-chips]");
+  chips.innerHTML = values.map(v => { const u = U(v); const label = u ? u.name + " · " + u.email : v.startsWith("email:") ? v.slice(6) : v; return `<span class="chip">${esc(label)} <button type="button" data-team-remove="${esc(v)}" aria-label="Remove ${esc(label)}">×</button></span>`; }).join("");
+  const input = w.querySelector("input"); input.value = ""; w.querySelector("ul").hidden = true;
+}
 const teamCard = (t, p) => {
   const base = (t.team_members || []).map(m => m.user_id), extra = p ? S.tasks.filter(x => inP(x, p.id) && x.assignee_id).map(x => x.assignee_id) : [];
   const ids = [...new Set([...base, ...extra])].filter(id => U(id)), own = !!t.id && t.created_by === S.me.id, rest = S.users.filter(u => !ids.includes(u.id));
@@ -864,7 +888,7 @@ const teamCard = (t, p) => {
   return `<div class="pnl"><h3>${esc(t.name)}${own ? ` <button class="btn" data-renteam="${t.id}" style="font-size:13px;padding:2px 8px">Rename</button> <button class="btn d" data-delteam="${t.id}" style="font-size:13px;padding:2px 8px">Delete</button>` : ""}</h3>
     <details class="tm" ${t.id ? `data-tdet="${t.id}"` : ""} ${isOpen ? "open" : ""}><summary>${ids.length} member${ids.length === 1 ? "" : "s"} <span style="display:inline-flex;gap:2px;vertical-align:middle;margin-left:6px">${ids.slice(0, 6).map(i => av(i)).join("")}</span>${ids.length > 6 ? " +" + (ids.length - 6) : ""}</summary>
     ${ids.map(id => `<div class="row" style="cursor:default">${av(id)}<span class="ti">${esc(U(id).name)} <span class="due">${esc(U(id).email)}</span></span><span class="due">${open(id)} open</span><button class="btn" data-person="${id}" style="font-size:13px;padding:2px 8px">Progress</button>${own && id !== t.created_by && base.includes(id) ? `<button class="btn d" data-rmmem="${t.id}|${id}" aria-label="Remove ${esc(U(id).name)}">Remove</button>` : ""}</div>`).join("")}
-    ${own ? `<div style="display:flex;gap:6px;margin-top:10px"><div style="flex:1;min-width:0"><select data-addsel="${t.id}" aria-label="Person to add"><option value="">Select a person to add…</option>${rest.map(u => `<option value="${u.id}">${esc(u.name)} · ${esc(u.email)}</option>`).join("")}</select></div><button class="btn p" data-addmem="${t.id}" type="button">Add to team</button></div>` : ""}</details></div>`;
+    ${own ? `<div style="margin-top:10px"><span class="due">Add a team member</span>${teamPickerHtml(t.id, [])}<button class="btn p" data-addmem="${t.id}" type="button" style="margin-top:6px">Add to team</button></div>` : ""}</details></div>`;
 };
 async function setProjSetting(k, v) {                 // owner changes the visibility or the team of an existing project
   const pj = proj(); if (!pj) return;
@@ -894,8 +918,7 @@ const teamsView = () => {
   const linkedIds = new Set(S.projects.filter(p => p.team_id).map(p => p.team_id));
   const independent = S.teams.filter(t => !linkedIds.has(t.id) && memberOf(t));
   return `<div class="pnl"><h3>Create an independent team</h3><input id="tn" placeholder="Team name" aria-label="Team name" style="width:100%;box-sizing:border-box">
-    <details class="member-picker"><summary>Select registered team members (optional)</summary><div class="member-options">${S.users.filter(u => u.id !== S.me.id).map(u => `<label><input type="checkbox" data-tm="${u.id}"> <span>${esc(u.name)} <span class="due">(${esc(u.email)})</span></span></label>`).join("") || `<span class="due">No other registered members yet.</span>`}</div></details>
-    <div class="fc" style="margin-top:12px"><span>Invite additional members by email</span><textarea id="teamInviteEmails" rows="2" placeholder="Enter email addresses, separated by commas or new lines" aria-label="Invite team members by email"></textarea><span class="due">Only emails on the approved Tasklane member list can receive an invitation.</span></div>
+    <div class="fc team-picker-wrap" style="margin-top:10px"><span>Team members</span>${teamPickerHtml("new-team", [])}<span class="due">Type a name to search. If the person is not listed, type their email and choose Invite. Only approved Tasklane emails can be invited.</span></div>
     <div class="due" style="margin-bottom:8px">This creates a standalone team, not attached to a project. You will automatically be included.</div><button class="btn p" id="mkTeam">Create independent team</button></div>
     <h3>Ongoing project teams (${associated.length})</h3><div class="two">${associated.map(p => {
       const t = S.teams.find(x => x.id === p.team_id);
@@ -1379,7 +1402,7 @@ document.addEventListener("click", async e => {
     x.disabled = true; x.textContent = "Inviting…";
     try {
       const res = await sb.functions.invoke("invite-task-assignee", { body: { email } });
-      if (res.error || !res.data || !res.data.user_id) return toast(res.error ? await fnErr(res.error) : "Could not add this person.");
+      if (res.error || !res.data || !res.data.user_id) return toast(denyMsg(res.error ? await fnErr(res.error) : "Could not add this person."));
       const m = await sb.from("team_members").insert({ team_id: tid, user_id: res.data.user_id });
       if (m.error && !/duplicate/i.test(m.error.message)) return toast(m.error.message);
       toast(res.data.invited ? email + " added to the team. They can sign in with Google." : email + " added to the team.");
@@ -1391,11 +1414,10 @@ document.addEventListener("click", async e => {
     const btn = g("#mkTeam");
     const name = $("#tn").value.trim(); if (!name) return toast("Enter a team name.");
     if (S.teams.some(x => x.name.toLowerCase() === name.toLowerCase())) return toast("A team with that name already exists. Please choose a unique name.");
-    const ids = [...document.querySelectorAll("[data-tm]:checked")].map(c => c.dataset.tm);
-    const rawEmails = $("#teamInviteEmails")?.value || "";
-    const emails = [...new Set(rawEmails.split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(Boolean))];
-    const invalid = emails.filter(e => !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(e));
-    if (invalid.length) return toast("Please check these email addresses: " + invalid.join(", "));
+    const picker = document.querySelector('[data-team-picker="new-team"]');
+    const selected = picker ? teamPickerValues(picker) : [];
+    const ids = selected.filter(v => !v.startsWith("email:"));
+    const emails = selected.filter(v => v.startsWith("email:")).map(v => v.slice(6));
     btn.disabled = true; btn.textContent = "Creating team…";
     try {
       const invitedIds = [];
@@ -1405,7 +1427,7 @@ document.addEventListener("click", async e => {
         const res = await sb.functions.invoke("invite-task-assignee", { body: { email } });
         if (res.error || !res.data || !res.data.user_id) {
           const msg = res.error ? await fnErr(res.error) : "Could not invite " + email + ".";
-          toast(msg); return;
+          toast(denyMsg(msg)); return;
         }
         invitedIds.push(res.data.user_id);
         if (!S.users.some(u => u.id === res.data.user_id)) {
@@ -1422,11 +1444,29 @@ document.addEventListener("click", async e => {
     } finally { btn.disabled = false; btn.textContent = "Create independent team"; }
   }
   if ((x = g("[data-addmem]"))) {
-    const tid = x.dataset.addmem, sel = document.querySelector(`[data-addsel="${tid}"]`), uid = sel && sel.value;
-    if (!uid) return toast("Select a person first.");
-    x.disabled = true; const r = await sb.from("team_members").insert({ team_id: tid, user_id: uid }); x.disabled = false;
-    if (r.error) return toast(r.error.message);
-    const tm = S.teams.find(a => a.id === tid); toast(((U(uid) || {}).name || "Person") + " added to " + (tm ? tm.name : "the team") + "."); return load();
+    const tid = x.dataset.addmem, picker = document.querySelector(`[data-team-picker="${tid}"]`);
+    const selected = picker ? teamPickerValues(picker) : [];
+    if (!selected.length) return toast("Search for a member or type their email address first.");
+    x.disabled = true; x.textContent = "Adding…";
+    try {
+      const added = [];
+      for (const value of selected) {
+        let uid = value;
+        if (value.startsWith("email:")) {
+          const email = value.slice(6);
+          const res = await sb.functions.invoke("invite-task-assignee", { body: { email } });
+          if (res.error || !res.data || !res.data.user_id) return toast(denyMsg(res.error ? await fnErr(res.error) : "Could not add this person."));
+          uid = res.data.user_id;
+          if (!S.users.some(u => u.id === uid)) { const pr = await sb.from("profiles").select("*").eq("id", uid).maybeSingle(); if (pr.data) S.users.push(pr.data); }
+        }
+        const r = await sb.from("team_members").insert({ team_id: tid, user_id: uid });
+        if (r.error && !/duplicate/i.test(r.error.message)) return toast(r.error.message);
+        added.push(uid);
+      }
+      const tm = S.teams.find(a => a.id === tid);
+      toast(added.length + " member(s) added to " + (tm ? tm.name : "the team") + ".");
+      return load();
+    } finally { x.disabled = false; x.textContent = "Add to team"; }
   }
   if ((x = g("[data-rmmem]"))) {
     const [tid, uid] = x.dataset.rmmem.split("|"); if (!confirm("Remove " + ((U(uid) || {}).name || "this person") + " from the team?")) return;
@@ -1591,6 +1631,27 @@ document.addEventListener("keydown", async e => {
   }
 });
 
+document.addEventListener("input", e => {
+  if (e.target.classList && e.target.classList.contains("team-member-search")) renderTeamPicker(e.target);
+});
+document.addEventListener("focusin", e => {
+  if (e.target.classList && e.target.classList.contains("team-member-search")) renderTeamPicker(e.target);
+});
+document.addEventListener("click", e => {
+  const pick = e.target.closest("[data-team-pick]");
+  if (pick) {
+    const w = pick.closest("[data-team-picker]"), vals = teamPickerValues(w), v = pick.dataset.teamPick;
+    if (v && !vals.includes(v)) updateTeamPicker(w, [...vals, v]);
+    return;
+  }
+  const remove = e.target.closest("[data-team-remove]");
+  if (remove) {
+    const w = remove.closest("[data-team-picker]");
+    updateTeamPicker(w, teamPickerValues(w).filter(v => v !== remove.dataset.teamRemove));
+    return;
+  }
+  if (!e.target.closest("[data-team-picker]")) document.querySelectorAll("[data-team-picker] ul").forEach(ul => ul.hidden = true);
+});
 document.addEventListener("input", e => {
   if (e.target.id === "pq") { S.projQ = e.target.value; $("#pjlist").innerHTML = projList(); }
   if (e.target.id === "ppq") { S.pq = e.target.value; $("#ppl").innerHTML = peopleCards(); }
