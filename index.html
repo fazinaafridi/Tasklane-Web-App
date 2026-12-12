@@ -191,6 +191,11 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 #acctBtn{width:36px;height:36px;border-radius:50%;border:0;color:#fff;font-weight:700;font-size:16px;cursor:pointer}
 #acctBtn:hover{box-shadow:0 0 0 3px var(--ac2)}
 #acctMenu{position:absolute;right:0;top:calc(100% + 8px);min-width:230px;background:var(--sf);border:1px solid var(--ln);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:14px;display:grid;gap:8px;z-index:30}
+.report-table{width:100%;border-collapse:collapse;font-size:12px}.report-table th,.report-table td{border:1px solid var(--ln);padding:7px;text-align:left;vertical-align:top}.report-table th{background:var(--bg);white-space:nowrap}
+/* Report visuals */
+.report-hero{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;padding:18px;border-radius:12px;background:linear-gradient(120deg,#10243a,#174d5a);color:#fff;margin-bottom:14px}.report-hero h2{margin:0 0 5px;font-size:23px;letter-spacing:-.03em}.report-hero .due{color:#d4e4ed}.report-kicker{font-size:10px;letter-spacing:.13em;text-transform:uppercase;color:#9edbd1;font-weight:700}.report-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.report-chart{background:var(--sf);border:1px solid var(--ln);border-radius:11px;padding:14px;min-width:0}.report-chart h3{margin:0 0 12px;font-size:14px}.report-donut-wrap{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.report-donut{width:150px;height:150px;flex:none}.report-legend{display:grid;gap:7px;min-width:150px}.report-legend div{display:flex;align-items:center;gap:7px;font-size:12px}.report-dot{width:9px;height:9px;border-radius:3px;display:inline-block;flex:none}.report-bars{display:grid;gap:11px}.report-bar-row{display:grid;grid-template-columns:minmax(90px,140px) 1fr 30px;gap:9px;align-items:center;font-size:12px}.report-bar-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.report-bar-track{height:11px;background:var(--bg);border-radius:8px;overflow:hidden}.report-bar-fill{height:100%;border-radius:8px}.report-insight{border-left:3px solid var(--ac);padding:9px 12px;background:var(--ac2);border-radius:0 8px 8px 0;margin:12px 0;font-size:12px}.report-section-title{margin:18px 0 8px;font-size:15px}.report-delay-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}.report-delay-card{border:1px solid var(--ln);border-radius:9px;padding:12px;background:var(--sf)}.report-delay-card b{font-size:22px;display:block}.report-delay-card span{font-size:11px;color:var(--mu)}
+@media(max-width:760px){.report-charts{grid-template-columns:1fr}.report-hero{display:block}.report-delay-grid{grid-template-columns:1fr}}
+
 </style></head>
 <body>
 <section id="auth" class="hide">
@@ -227,7 +232,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S = { me: null, users: [], projects: [], tasks: [], scope: null, q: "", open: null, view: "list", m: new Date(), notifs: [], teams: [], att: [], openTeams: new Set(), newCollaborators: new Set(), pendingMentions: new Set() };
+const S = { me: null, users: [], projects: [], tasks: [], scope: null, q: "", open: null, view: "list", m: new Date(), notifs: [], teams: [], att: [], openTeams: new Set(), newCollaborators: new Set(), pendingMentions: new Set(), report: null };
 const PRIORITIES = ["", "High", "Medium", "Low"];
 
 let tt;
@@ -592,7 +597,7 @@ async function load() {
     if (r.data) S.projects.push(r.data);
     S.creating = false;
   }
-  if (!["mine", "inbox", "teams", "portfolio", "indep", "people"].includes(S.scope) && !proj()) S.scope = S.projects[0] ? S.projects[0].id : "mine";
+  if (!["mine", "inbox", "teams", "portfolio", "indep", "people", "reports"].includes(S.scope) && !proj()) S.scope = S.projects[0] ? S.projects[0].id : "mine";
   render();
   if (!S.remShown) {
     S.remShown = true;
@@ -626,7 +631,7 @@ const row = t => `<div class="row" data-open="${t.id}">
   <button class="ck ${t.done ? "on" : ""}" data-done="${t.id}" aria-label="Toggle complete"${lock(t)}></button>
   <span class="ti ${t.done ? "dn" : ""}">${esc(t.title)}${t.parent_id ? ` <span class="due">· in ${esc((S.tasks.find(x => x.id === t.parent_id) || {}).title || "a task you cannot see")}</span>` : ""}${t.status === "draft" ? ' <span class="draft">Draft</span>' : ""}</span>
   ${t.priority ? `<span class="pr ${t.priority}">${t.priority}</span>` : ""}
-  <span class="due ${od(t) ? "od" : ""}">${fd(t.due_date)}</span>${av(t.assignee_id)}</div>`;
+  <span class="due ${od(t) ? "od" : ""}">${fd(t.due_date)}${od(t) ? ` · ${taskDelayDays(t)}d late` : ""}</span>${av(t.assignee_id)}</div>`;
 const grp = (name, L) => `<section class="grp"><h3>${esc(name)} (${L.length})</h3>${L.map(row).join("")}</section>`;
 const projectLabelGroup = (name, L) => `<details class="project-label" open>
   <summary><span>${esc(name)}</span><span class="due">${L.length} task${L.length === 1 ? "" : "s"}</span></summary>
@@ -729,6 +734,20 @@ const STL = { g: ["Completed", "#6b8e23"], y: ["In progress", "#f2c200"], o: ["W
 const dayN = x => Math.round(new Date(String(x).slice(0, 10) + "T00:00").getTime() / 864e5);
 const taskDelta = t => { const c = t.completed_at || t.updated_at; return t.done && t.due_date && c ? dayN(t.due_date) - dayN(new Date(c).toLocaleDateString("en-CA")) : null; };   // + days early, - days late
 const taskScore = t => { if (!t.done || t.points == null) return null; const d = taskDelta(t) || 0; return Math.max(0, +t.points + (d > 0 ? (+t.early_bonus || 0) * d : (+t.late_penalty || 0) * d)); };
+// Delay figures are calculated from the dates currently stored on each record.
+const daysBetween = (a, b) => a && b ? dayN(b) - dayN(a) : 0;
+const taskDelayDays = t => {
+  if (!t.due_date) return 0;
+  if (!t.done) return Math.max(0, daysBetween(t.due_date, today()));
+  const completed = t.completed_at ? String(t.completed_at).slice(0,10) : (t.updated_at ? String(t.updated_at).slice(0,10) : null);
+  return completed ? Math.max(0, daysBetween(t.due_date, completed)) : 0;
+};
+const projectMemberIds = (p, L) => [...new Set([p.created_by, ...((S.teams.find(t => t.id === p.team_id)?.team_members || []).map(m => m.user_id)), ...L.map(t => t.assignee_id)].filter(Boolean))];
+const dependentsOf = t => { const seen=new Set(); const walk=id=>S.tasks.filter(x=>!x.done && depsOf(x).some(d=>d.id===id)).forEach(x=>{if(!seen.has(x.id)){seen.add(x.id);walk(x.id);}}); walk(t.id); return [...seen].map(id=>S.tasks.find(x=>x.id===id)).filter(Boolean); };
+const projectDelayDays = (p,L) => { if(!p?.end_date) return 0; const top=L.filter(t=>!t.parent_id), open=top.filter(t=>!t.done); if(open.length){const latest=open.map(t=>t.due_date).filter(Boolean).sort().slice(-1)[0];const forecast=latest&&latest>today()?latest:today();return Math.max(0,daysBetween(p.end_date,forecast));} const completed=top.filter(t=>t.done).map(t=>String(t.completed_at||t.updated_at||t.created_at||"").slice(0,10)).filter(Boolean).sort().slice(-1)[0]; return completed?Math.max(0,daysBetween(p.end_date,completed)):0; };
+const isSuperAdmin = () => { const a = S.me?.app_metadata || {}, u = S.me?.user_metadata || {}; return [a.role,a.user_role,u.role,u.user_role].some(x => /^(super.?admin|admin)$/i.test(String(x || ''))); };
+const canManageReportProject = p => !!p && (p.created_by === S.me?.id || isSuperAdmin());
+
 const personPerf = id => { const o = { n: 0, pts: 0, base: 0, early: 0, ontime: 0, late: 0 }; S.tasks.filter(t => t.assignee_id === id).forEach(t => { const sc = taskScore(t); if (sc == null) return; const d = taskDelta(t) || 0; o.n++; o.pts += sc; o.base += +t.points; if (d > 0) o.early++; else if (d < 0) o.late++; else o.ontime++; }); return o; };
 const perfBlock = id => { const o = personPerf(id); return `<h4>Performance points</h4>` + (o.n ? `<div><b>${o.pts}</b> points from ${o.n} completed task${o.n === 1 ? "" : "s"} (base ${o.base}) · ${o.early} early · ${o.ontime} on time · ${o.late} late</div>` : '<div class="due">No completed tasks with points yet.</div>'); };
 const personTasks = id => S.tasks.filter(t => t.assignee_id === id && t.status !== "draft");
@@ -752,16 +771,21 @@ const peopleCards = () => {
 const peopleView = () => !inAnyGroup() ? '<div class="empty">You are not part of any project or team yet, so there are no people to show.</div>' : `<input id="ppq" type="search" placeholder="Search a person by name or email" aria-label="Search people" autocomplete="off" value="${esc(S.pq || "")}" style="width:100%;box-sizing:border-box;margin-bottom:12px"><div class="due" style="margin-bottom:10px">Shows people who share a project or team with you. Click a person to see everything assigned to them and how it is going. Overdue work first.</div><div id="ppl">${peopleCards()}</div>`;
 function openPerson(id) {
   const u = U(id); if (!u) return; if (!canSeePerson(id)) return toast("You do not have permission to view this person's progress. You can only see people who share a project or team with you."); const s = personStats(id), td = today(), wk = addD(td, 7);
-  const tile = k => `<div class="tile kp" style="border-left-color:${STL[k][1]}"><b>${s.c[k]}</b><span>${STL[k][0]}</span></div>`;
+  const tile = k => `<button type="button" class="tile kp click" data-person-filter="${k}" data-person-id="${id}" style="border-left-color:${STL[k][1]}"><b>${s.c[k]}</b><span>${STL[k][0]}</span></button>`;
   const byP = {}; s.L.forEach(t => { const key = t.project_id || "none"; (byP[key] = byP[key] || { t: 0, d: 0 }).t++; if (t.done) byP[key].d++; });
   const pj = Object.entries(byP).sort((a, b) => b[1].t - a[1].t).map(([k, v]) => { const p = S.projects.find(x => x.id === k); return `<div class="hb ${p ? "click" : ""}" ${p ? `data-sc="${p.id}"` : ""} style="grid-template-columns:150px 1fr 56px"><span>${p ? esc(p.name) : "Independent"}</span><div><i style="width:${Math.round(v.d / v.t * 100)}%;background:#6b8e23"></i></div><em>${v.d}/${v.t}</em></div>`; }).join("");
   const order = { r: 0, y: 1, o: 2, n: 3, g: 4 }, T = [...s.L].sort((a, b) => order[taskState(a)] - order[taskState(b)] || String(a.due_date || "9999").localeCompare(String(b.due_date || "9999")));
   const soon = s.L.filter(t => !t.done && t.due_date && t.due_date >= td && t.due_date <= wk).length;
+  const pf = S.personFilter || "all";
+  const selected = T.filter(t => pf === "all" || (pf === "g" ? t.done : pf === "r" ? od(t) : pf === "due" ? !t.done && t.due_date && t.due_date >= td && t.due_date <= wk : pf === "open" ? !t.done : taskState(t) === pf));
+  const grouped = {}; selected.forEach(t=>{const p=S.projects.find(x=>inP(t,x.id));(grouped[p?.name||"Independent tasks"] ||= []).push(t);});
+  const drill = Object.entries(grouped).map(([name,tasks])=>`<h4>${esc(name)} (${tasks.length})</h4>${tasks.map(row).join("")}`).join("") || '<div class="due">No tasks in this category.</div>';
   $("#dlg").innerHTML = `<div class="wc" style="width:min(720px,94%)"><div style="display:flex;gap:12px;align-items:center">${av(id)}<div style="flex:1;min-width:0"><h1 style="margin:0">${esc(u.name)}</h1><div class="due">${esc(u.email)}</div></div><button class="btn" data-dclose>Close</button></div>
     <div><b>${s.pct}%</b> of assigned work completed (${s.c.g} of ${s.total}) · ${soon} due in the next 7 days</div><div class="pbar"><i style="width:${s.pct}%;background:#6b8e23"></i></div>
-    <div class="tiles">${["g", "y", "o", "r", "n"].map(tile).join("")}</div>
+    <div class="tiles">${tile("g")}${tile("y")}${tile("o")}${tile("r")}${tile("n")}</div>
+    <div class="inline-actions"><button class="btn" data-person-filter="open" data-person-id="${id}">All open (${s.open})</button><button class="btn" data-person-filter="due" data-person-id="${id}">Due in 7 days (${soon})</button><button class="btn" data-person-filter="all" data-person-id="${id}">All tasks (${s.total})</button></div>
     ${pj ? `<h4>By project</h4>${pj}` : ""}
-    ${perfBlock(id)}<h4>Tasks (${s.total})</h4>${T.slice(0, 30).map(row).join("") || '<div class="due">Nothing assigned yet.</div>'}${T.length > 30 ? `<div class="due">and ${T.length - 30} more. Use Export on a project to get the full list.</div>` : ""}
+    ${perfBlock(id)}<h4>${pf === "all" ? "All tasks" : pf === "due" ? "Due in the next 7 days" : pf === "open" ? "Open tasks" : STL[pf]?.[0] || "Tasks"} (${selected.length})</h4>${drill}
     <div class="due" style="margin-top:8px">Shows the tasks you have access to.</div></div>`;
   $("#dlg").classList.remove("hide");
 }
@@ -773,10 +797,10 @@ const indepView = () => {                      // tasks that belong to no projec
 const portfolio = () => {
   const td = today();
   const P = S.projects.map(p => {
-    const L = S.tasks.filter(t => inP(t, p.id) && !t.parent_id), o = L.filter(t => !t.done), ov = o.filter(od), pc = L.length ? Math.round((L.length - o.length) / L.length * 100) : 0;
+    const L = S.tasks.filter(t => inP(t, p.id) && !t.parent_id), o = L.filter(t => !t.done), ov = o.filter(od), pc = L.length ? Math.round((L.length - o.length) / L.length * 100) : 0, slip = projectDelayDays(p, S.tasks.filter(t=>inP(t,p.id)));
     const nx = o.filter(t => t.due_date && t.due_date >= td).sort(byDue)[0];
     const h = (ov.length > 2 || (L.length && ov.length / L.length > .25)) ? ["At risk", "--hi"] : ov.length ? ["Watch", "--md"] : ["On track", "--ac"];
-    return `<div class="pnl" style="cursor:pointer" data-sc="${p.id}"><h3 style="display:flex;justify-content:space-between;gap:8px">${esc(p.name)}<span style="color:var(${h[1]})">● ${h[0]}</span></h3><div class="pbar"><i style="width:${pc}%"></i></div><div class="due" style="margin-top:6px">${pc}% complete, ${o.length} open, ${ov.length} overdue${nx ? ". Next: " + esc(nx.title) + " (" + fd(nx.due_date) + ")" : ""}</div></div>`;
+    return `<div class="pnl" style="cursor:pointer" data-sc="${p.id}"><h3 style="display:flex;justify-content:space-between;gap:8px">${esc(p.name)}<span style="color:var(${h[1]})">● ${h[0]}</span></h3><div class="pbar"><i style="width:${pc}%"></i></div><div class="due" style="margin-top:6px">${pc}% complete, ${o.length} open, ${ov.length} overdue${slip ? ` · ${slip} days behind schedule` : ""}${nx ? ". Next: " + esc(nx.title) + " (" + fd(nx.due_date) + ")" : ""}</div></div>`;
   }).join("");
   const W = S.users.map(u => { const o = S.tasks.filter(t => !t.done && t.assignee_id === u.id); return { u, c: o.length, ov: o.filter(od).length }; }), mx = Math.max(1, ...W.map(x => x.c));
   return `<div class="two" style="margin-top:0">${P}</div><div class="pnl" style="margin-top:12px"><h3>Team workload (open tasks)</h3>${W.map(x => hb(x.u.name + (x.ov ? " · " + x.ov + " late" : ""), x.c, mx, x.u.color)).join("")}</div>`;
@@ -790,8 +814,10 @@ const dash = (L, p) => {
   const F = S.dashF && S.dashFp === p.id ? S.dashF : null, sel = k => F === k ? "sel" : "";
   const tile = (a, b, k) => `<div class="tile click ${sel(k)}" data-dashf="${esc(k)}" role="button" tabindex="0"><b>${a}</b><span>${b}</span></div>`;
   const sc = secs(p).map(s => [s, L.filter(t => secOf(t, p) === s).length]), mx = Math.max(1, ...sc.map(x => x[1]));
-  const us = S.users.map(u => ({ n: u.name, c: o.filter(t => t.assignee_id === u.id).length, col: u.color, k: "usr:" + u.id }));
-  us.push({ n: "Unassigned", c: o.filter(t => !t.assignee_id).length, col: "var(--mu)", k: "usr:none" });
+  const projectTasks = S.tasks.filter(t => inP(t, p.id) && t.status !== "draft");
+  const memberIds = projectMemberIds(p, projectTasks);
+  const us = S.users.filter(u => memberIds.includes(u.id)).map(u => ({ n: u.name, c: projectTasks.filter(t => !t.done && t.assignee_id === u.id).length, col: u.color, k: "usr:" + u.id }));
+  us.push({ n: "Unassigned", c: projectTasks.filter(t => !t.done && !t.assignee_id).length, col: "var(--mu)", k: "usr:none" });
   const mu = Math.max(1, ...us.map(x => x.c));
   let list = "";
   if (F) {                                   // which tasks to show for the clicked tile / bar
@@ -801,16 +827,85 @@ const dash = (L, p) => {
     else if (F === "open") { T = o; title = "Open tasks"; }
     else if (F === "done") { T = L.filter(t => t.done).sort((a, b) => String(b.updated_at || b.created_at || "") < String(a.updated_at || a.created_at || "") ? -1 : 1); title = "Completed tasks"; }
     else if (F.startsWith("sec:")) { const n = F.slice(4); T = L.filter(t => secOf(t, p) === n); title = "Section: " + n; }
-    else if (F === "usr:none") { T = o.filter(t => !t.assignee_id); title = "Open work: Unassigned"; }
-    else if (F.startsWith("usr:")) { const id = F.slice(4), u = U(id); T = o.filter(t => t.assignee_id === id); title = "Open work: " + (u ? u.name : "Unknown"); }
+    else if (F === "usr:none") { T = projectTasks.filter(t => !t.done && !t.assignee_id); title = "Open work: Unassigned"; }
+    else if (F.startsWith("usr:")) { const id = F.slice(4), u = U(id); T = projectTasks.filter(t => !t.done && t.assignee_id === id); title = "Open work: " + (u ? u.name : "Unknown"); }
     if (F !== "done") T = [...T].sort(byDue);
     const total = T.length, more = F === "done" && !S.dashAll && total > 20;
     list = dueList(more ? T.slice(0, 20) : T, title, total, more);
   }
-  return `<div class="tiles">${tile(L.length ? Math.round((L.length - o.length) / L.length * 100) + "%" : "0%", "complete", "done")}${tile(o.length, "open tasks", "open")}${tile(ol.length, "overdue", "overdue")}${tile(wl.length, "due this week", "week")}</div>${list}
+  const currentProject = p, delayed = projectTasks.filter(t => !t.done && taskDelayDays(t) > 0);
+  const endSlip = projectDelayDays(currentProject,projectTasks);
+  const impact = delayed.filter(t => dependentsOf(t).length);
+  const delayPanel = `<div class="pnl" style="margin-top:12px"><h3>Schedule delay analysis</h3><div class="tiles"><div class="tile"><b>${delayed.length}</b><span>Open tasks overdue</span></div><div class="tile"><b>${delayed.reduce((n,t)=>n+taskDelayDays(t),0)}</b><span>Combined overdue task-days</span></div><div class="tile"><b>${impact.length}</b><span>Overdue tasks blocking downstream work</span></div><div class="tile"><b>${endSlip}</b><span>Projected project delay (days)</span></div></div><div class="due">${currentProject?.end_date ? `Current project end date: ${fd(currentProject.end_date)}.` : "Set a project end date to compare progress against the planned finish."} ${o.length ? "Project finish risk is an indicator based on overdue work and the current schedule, not a calculated critical-path forecast." : "All top-level project tasks are complete."}</div>${delayed.length ? `<h4>Delayed tasks and downstream impact</h4>${delayed.sort((a,b)=>taskDelayDays(b)-taskDelayDays(a)).map(t=>`<div class="row" data-open="${t.id}"><span class="ti">${esc(t.title)}${dependentsOf(t).length ? `<span class="due"> · affects ${dependentsOf(t).length} downstream task(s)</span>` : ""}</span><span class="due od">${taskDelayDays(t)} days late</span>${av(t.assignee_id)}</div>`).join("")}` : `<div class="due">No currently overdue open tasks.</div>`}</div>`;
+  return `<div class="tiles">${tile(L.length ? Math.round((L.length - o.length) / L.length * 100) + "%" : "0%", "complete", "done")}${tile(o.length, "open tasks", "open")}${tile(ol.length, "overdue", "overdue")}${tile(wl.length, "due this week", "week")}</div>${list}${delayPanel}
   <div class="two"><div class="pnl"><h3>Tasks by section</h3>${sc.map(x => hb(x[0], x[1], mx, "var(--ac)", "sec:" + x[0], F === "sec:" + x[0])).join("")}</div>
-  <div class="pnl"><h3>Open work by person</h3>${us.map(x => hb(x.n, x.c, mu, x.col, x.k, F === x.k)).join("")}</div></div>`;
+  <div class="pnl"><h3>Open work by project member</h3>${us.map(x => hb(x.n, x.c, mu, x.col, x.k, F === x.k)).join("")}</div></div>`;
 };
+/* ---------- Reports & delay analysis ---------- */
+const reportProjects = () => S.projects.filter(canManageReportProject);
+const reportPeople = () => S.users.filter(u => canSeePerson(u.id));
+const reportsView = () => `<div class="pnl"><h3>Reports &amp; Analytics</h3><div class="due">Generate a person-wide or project report using the information you are authorized to access. Project reports are available to the project creator (manager) and recognized super admins.</div>
+  <div class="fr2" style="margin-top:12px"><div class="fc"><span>Report type</span><select id="repType"><option value="project">Project report</option><option value="person">Person report</option></select></div><div class="fc"><span>Project / person</span><select id="repTarget"><option value="">Select a project</option>${reportProjects().map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select></div></div>
+  <div class="fr2"><div class="fc"><span>From date</span><input id="repFrom" type="date"></div><div class="fc"><span>To date</span><input id="repTo" type="date"></div></div>
+  <div class="due">Date filters apply to task creation/completion activity where available. Current overdue status is shown separately.</div><button class="btn p" id="repGenerate" style="margin-top:12px">Generate report</button></div><div id="reportResult"></div>`;
+function reportTaskRows(L) { return L.map(t=>{ const u=U(t.assignee_id), deps=depsOf(t), late=taskDelayDays(t); return {task:t, owner:u?.name||"Unassigned", delay:late, blockers:dependentsOf(t).length, deps:deps.map(d=>d.title).join("; ")}; }); }
+function reportStatusOf(t) {
+  if (t.done) return "Completed";
+  if (od(t)) return "Delayed";
+  if (depsOf(t).some(d=>!d.done)) return "Waiting";
+  return boardStatusOf(t)==="Doing" ? "In progress" : "Not started";
+}
+function reportVisuals(top, rows) {
+  const defs=[ ["Completed","#15966f"], ["In progress","#3979d5"], ["Waiting","#d99a28"], ["Delayed","#d64b58"], ["Not started","#8b98aa"] ];
+  const counts=Object.fromEntries(defs.map(([n])=>[n,0])); top.forEach(t=>counts[reportStatusOf(t)]++);
+  const total=Math.max(1,top.length), radius=48, circumference=2*Math.PI*radius; let offset=0;
+  const circles=defs.map(([name,color])=>{const value=counts[name],len=circumference*value/total,el=`<circle cx="70" cy="70" r="${radius}" fill="none" stroke="${color}" stroke-width="18" stroke-dasharray="${len} ${circumference-len}" stroke-dashoffset="${-offset}" transform="rotate(-90 70 70)"/>`;offset+=len;return el;}).join("");
+  const legend=defs.map(([name,color])=>`<div><i class="report-dot" style="background:${color}"></i><span>${name}</span><b style="margin-left:auto">${counts[name]}</b></div>`).join("");
+  const workload={}; rows.forEach(r=>{const name=r.owner;workload[name]=(workload[name]||0)+1;});
+  const topPeople=Object.entries(workload).sort((a,b)=>b[1]-a[1]).slice(0,8), max=Math.max(1,...topPeople.map(x=>x[1]));
+  const bars=topPeople.length?topPeople.map(([name,n],i)=>`<div class="report-bar-row"><span class="report-bar-name" title="${esc(name)}">${esc(name)}</span><div class="report-bar-track"><div class="report-bar-fill" style="width:${n/max*100}%;background:${["#167f79","#3979d5","#d99a28","#8b6bc1","#d64b58","#579a62","#578ba5","#a17c58"][i%8]}"></div></div><b>${n}</b></div>`).join(""):`<div class="due">No assigned task data in this report.</div>`;
+  const pct=top.length?Math.round(counts.Completed/top.length*100):0;
+  return `<div class="report-charts"><section class="report-chart"><h3>Task status distribution</h3><div class="report-donut-wrap"><svg class="report-donut" viewBox="0 0 140 140" role="img" aria-label="Task status distribution">${circles}<circle cx="70" cy="70" r="35" fill="var(--sf)"/><text x="70" y="66" text-anchor="middle" font-size="22" font-weight="700" fill="var(--tx)">${pct}%</text><text x="70" y="82" text-anchor="middle" font-size="9" fill="var(--mu)">COMPLETE</text></svg><div class="report-legend">${legend}</div></div></section><section class="report-chart"><h3>Workload by assignee</h3><div class="report-bars">${bars}</div></section></div><div class="report-insight"><b>At a glance:</b> ${counts.Completed} of ${top.length} top-level tasks completed (${pct}%). ${counts.Delayed} currently delayed; ${counts.Waiting} waiting on dependencies. Workload counts include subtasks where present.</div>`;
+}
+function buildReport() {
+  const type=$("#repType")?.value||"project", id=$("#repTarget")?.value, from=$("#repFrom")?.value||"", to=$("#repTo")?.value||"";
+  if(!id) return toast("Select a project or person first.");
+  let title="", L=[];
+  if(type==="project") { const p=S.projects.find(x=>x.id===id); if(!canManageReportProject(p)) return toast("You do not have permission to generate this project report."); title=p.name; L=S.tasks.filter(t=>inP(t,p.id)&&t.status!=="draft"); }
+  else { const u=U(id); if(!u||!canSeePerson(id)) return toast("You do not have permission to view this person's report."); title=u.name; L=personTasks(id); }
+  const filtered=L.filter(t=>{ if(type==="project"){ const a=t.start_date||t.due_date||"", b=t.due_date||t.start_date||""; if(a||b) return (!from||b>=from)&&(!to||a<=to); } const stamp=t.done?(t.completed_at||t.updated_at||t.created_at):(t.created_at||""); const day=String(stamp).slice(0,10); return (!from||!day||day>=from)&&(!to||!day||day<=to); });
+  const top=filtered.filter(t=>!t.parent_id), workItems=filtered, open=workItems.filter(t=>!t.done), done=workItems.filter(t=>t.done), overdue=open.filter(od), lateDone=done.filter(t=>taskDelayDays(t)>0), delayedOpen=overdue;
+  const rows=reportTaskRows(filtered), project=type==="project"?S.projects.find(p=>p.id===id):null;
+  const scored=done.map(t=>({task:t,score:taskScore(t)})).filter(x=>x.score!==null);
+  const scoreTotal=scored.reduce((n,x)=>n+x.score,0), basePoints=scored.reduce((n,x)=>n+(+x.task.points||0),0);
+  const scoreEarly=scored.filter(x=>(taskDelta(x.task)||0)>0).length, scoreLate=scored.filter(x=>(taskDelta(x.task)||0)<0).length, scoreOnTime=scored.length-scoreEarly-scoreLate;
+  const allProjectTasks=project?S.tasks.filter(t=>inP(t,project.id)&&t.status!=="draft"):[];
+  const memberCount=project?projectMemberIds(project,allProjectTasks).length:0;
+  const projectSlip=project?projectDelayDays(project,allProjectTasks):0;
+  const impact=delayedOpen.filter(t=>dependentsOf(t).length);
+  const byProject={}; if(type==="person") filtered.forEach(t=>{const p=S.projects.find(x=>inP(t,x.id)); const key=p?.name||"Independent"; byProject[key]=(byProject[key]||0)+1;});
+  const visuals=reportVisuals(workItems,rows);
+  const html=`<div class="pnl" id="reportPrintable"><div class="report-hero"><div><div class="report-kicker">TASKLANE · MANAGEMENT REPORT</div><h2>${type==="project"?"Project report":"Person report"}</h2><div style="font-size:16px;font-weight:600">${esc(title)}</div><div class="due">Generated ${fd(today())} · Reporting period: ${from||"Beginning"} to ${to||"Today"}</div></div><div style="text-align:right;font-size:12px;color:#d4e4ed">${filtered.length} work items<br>${top.length} top-level tasks · ${filtered.length-top.length} subtasks</div></div>
+    <h3 class="report-section-title">Executive summary</h3><div class="tiles"><div class="tile"><b>${filtered.length}</b><span>Total work items</span></div><div class="tile"><b>${done.length}</b><span>Completed tasks &amp; subtasks</span></div><div class="tile"><b>${open.length}</b><span>Open</span></div><div class="tile"><b>${overdue.length}</b><span>Currently overdue</span></div></div>
+    <div class="tiles"><div class="tile"><b>${lateDone.length}</b><span>Completed late</span></div><div class="tile"><b>${lateDone.length?Math.round(lateDone.reduce((n,t)=>n+taskDelayDays(t),0)/lateDone.length*10)/10:0}</b><span>Average delay of late completions (days)</span></div><div class="tile"><b>${impact.length}</b><span>Overdue tasks with downstream dependents</span></div><div class="tile"><b>${type==="project"?projectSlip:"—"}</b><span>${type==="project"?"Projected project delay (days)":"Project end-date variance"}</span></div></div>
+    <h3 class="report-section-title">Visual performance overview</h3>${visuals}
+    <h3 class="report-section-title">Performance scorecard</h3><div class="tiles"><div class="tile"><b>${scoreTotal.toLocaleString()}</b><span>Total earned points</span></div><div class="tile"><b>${scored.length}</b><span>Completed items with points</span></div><div class="tile"><b>${basePoints.toLocaleString()}</b><span>Base points</span></div><div class="tile"><b>${scoreEarly} / ${scoreOnTime} / ${scoreLate}</b><span>Early / on time / late</span></div></div><div class="due">Points include the task's completion points and configured early-completion bonus or late-completion penalty. Items without points are excluded from the score total.</div>
+    ${type==="project"?`<h3>Project overview</h3><div class="due">Owner: ${esc((U(project.created_by)||{}).name||"Unknown")} · Members: ${memberCount} · Planned dates: ${fd(project.start_date)||"Not set"} – ${fd(project.end_date)||"Not set"}</div>`:`<h3>Work by project</h3>${Object.entries(byProject).map(([n,c])=>`<div class="row"><span class="ti">${esc(n)}</span><b>${c} tasks</b></div>`).join("")}`}
+    <h3>Delayed work and possible project impact</h3>${[...overdue,...lateDone].sort((a,b)=>taskDelayDays(b)-taskDelayDays(a)).map(t=>`<div class="row" data-open="${t.id}"><span class="ti">${esc(t.title)} <span class="due">· ${(U(t.assignee_id)||{}).name||"Unassigned"}</span></span><span class="due od">${taskDelayDays(t)} days late</span>${dependentsOf(t).length?`<span class="due">Affects ${dependentsOf(t).length} downstream task(s)</span>`:""}</div>`).join("")||`<div class="due">No delayed tasks in this report.</div>`}
+    <h3>Task and subtask details</h3><div style="overflow-x:auto"><table class="report-table"><thead><tr><th>Work item</th><th>Type</th><th>Project</th><th>Assignee</th><th>Status</th><th>Start</th><th>Due</th><th>Delay days</th><th>Earned points</th><th>Dependencies</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.task.title)}</td><td>${r.task.parent_id?"Subtask":"Top-level"}</td><td>${esc(S.projects.find(p=>inP(r.task,p.id))?.name||"Independent")}</td><td>${esc(r.owner)}</td><td>${r.task.done?"Completed":r.task.board_status||"Open"}</td><td>${esc(r.task.start_date||"")}</td><td>${esc(r.task.due_date||"")}</td><td>${r.delay}</td><td>${taskScore(r.task)??""}</td><td>${esc(r.deps)}</td></tr>`).join("")}</tbody></table></div>
+    <p class="due">Data limitations: Tasklane currently stores the task dates visible in the database, but this version does not have a verified schedule-change audit trail or original-date snapshots. Therefore, revised-date history, exact historical delay causes and a true critical-path forecast cannot yet be reconstructed. For completed tasks without a completed_at timestamp, the last updated date is used as an estimate. Overdue dependencies indicate possible impact, not proven causation.</p></div>
+    <div class="inline-actions"><button class="btn p" id="repCsv">Download CSV</button><button class="btn p" id="repXlsx">Download Excel</button><button class="btn p" id="repPdf">Download PDF</button><button class="btn" id="repPrint">Print report</button></div>`;
+  S.report={title,type,summary:{"Report type":type,"Name":title,"Generated":today(),"Work items (tasks + subtasks)":filtered.length,"Top-level tasks":top.length,"Subtasks":filtered.length-top.length,"Completed work items":done.length,"Open work items":open.length,"Earned points":scoreTotal,"Completed items with points":scored.length,"Base points":basePoints,"Currently overdue":overdue.length,"Completed late":lateDone.length,"Average delay of late completions (days)":lateDone.length?Math.round(lateDone.reduce((n,t)=>n+taskDelayDays(t),0)/lateDone.length*10)/10:0,"Overdue task-days":overdue.reduce((n,t)=>n+taskDelayDays(t),0),"Downstream impact tasks":impact.length,"Project delay days":type==="project"?projectSlip:""},rows:rows.map(r=>({"Task":r.task.title,"Work Type":r.task.parent_id?"Subtask":"Top-level","Parent Task":r.task.parent_id?(S.tasks.find(x=>x.id===r.task.parent_id)?.title||""):"","Project":S.projects.find(p=>inP(r.task,p.id))?.name||"Independent","Assignee":r.owner,"Status":r.task.done?"Completed":r.task.board_status||"Open","Start Date":r.task.start_date||"","Due Date":r.task.due_date||"","Completed Date":r.task.completed_at||"","Delay Days":r.delay,"Earned Points":taskScore(r.task)??"","Base Points":r.task.points??"","Downstream Tasks Affected":r.blockers,"Dependencies":r.deps,"Description":r.task.description||""})),html};
+  $("#reportResult").innerHTML=html;
+}
+function exportReport(kind) { const R=S.report; if(!R) return; const name=(R.title||"Tasklane_Report").replace(/[^\\w.-]+/g,"_").slice(0,40)+"_"+today(); if(kind==="csv"){saveBlob(new Blob([toCSV(R.rows)],{type:"text/csv;charset=utf-8"}),name+".csv");return toast("Report CSV downloaded.");} if(kind==="xlsx"){ if(!window.XLSX){const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";sc.onload=()=>exportReport("xlsx");sc.onerror=()=>toast("Excel export library could not load. Download CSV instead.");document.head.appendChild(sc);return;} const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet([R.summary].map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,safeCell(v)])))),"Summary");XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(R.rows.map(r=>Object.fromEntries(Object.entries(r).map(([k,v])=>[k,safeCell(v)])))),"Task details");XLSX.writeFile(wb,name+".xlsx");return;} if(kind==="pdf"){const el=document.getElementById("reportPrintable");if(!el)return toast("Generate the report again before downloading PDF.");const run=()=>{if(!window.html2pdf)return toast("PDF generator could not load. Please check your connection and try again.");
+const wrapper=document.createElement("div");wrapper.style.cssText="position:absolute;left:0;top:0;width:1060px;background:#fff;z-index:99999;overflow:visible;pointer-events:none;";
+const clone=el.cloneNode(true);clone.style.cssText+=";display:block;width:1060px;max-width:1060px;min-width:1060px;box-sizing:border-box;margin:0;padding:14px;background:#fff;color:#172033;overflow:visible;";
+clone.style.setProperty("--sf","#ffffff");clone.style.setProperty("--tx","#172033");clone.style.setProperty("--mu","#58657a");clone.style.setProperty("--bg","#f1f4f8");clone.style.setProperty("--ln","#dce3ee");clone.style.setProperty("--ac","#0e8f7e");clone.style.setProperty("--ac2","#e3f4f1");
+const pdfStyle=document.createElement("style");pdfStyle.textContent="#reportPrintable,#reportPrintable *{box-sizing:border-box!important}#reportPrintable{width:1060px!important;max-width:1060px!important;min-width:1060px!important;overflow:visible!important}#reportPrintable .report-table{width:100%!important;table-layout:fixed!important;font-size:10px!important}#reportPrintable .report-table th,#reportPrintable .report-table td{padding:5px!important;overflow-wrap:anywhere!important;word-break:normal!important}#reportPrintable .report-charts{grid-template-columns:repeat(2,minmax(0,1fr))!important}#reportPrintable .report-chart,#reportPrintable .tile{break-inside:avoid!important}#reportPrintable .report-hero{background:#102f43!important;color:#fff!important}#reportPrintable .report-hero .due{color:#d4e4ed!important}#reportPrintable .report-table th{white-space:normal!important}";clone.prepend(pdfStyle);wrapper.appendChild(clone);document.body.appendChild(wrapper);
+const captureHeight=Math.max(clone.scrollHeight,clone.getBoundingClientRect().height,900)+100;const opt={margin:[8,8,10,8],filename:name+".pdf",image:{type:"jpeg",quality:.96},html2canvas:{scale:1.6,useCORS:true,backgroundColor:"#ffffff",logging:false,windowWidth:1060,windowHeight:captureHeight,scrollX:0,scrollY:0,x:0,y:0},jsPDF:{unit:"mm",format:"a4",orientation:"landscape",compress:true},pagebreak:{mode:["css","legacy"],avoid:[".report-chart",".tile","tr"]}};
+return window.html2pdf().set(opt).from(clone).save().then(()=>{wrapper.remove();toast("PDF report downloaded.");}).catch(e=>{wrapper.remove();console.error(e);toast("PDF generation failed. Try Print report and choose Save as PDF.");});};
+if(window.html2pdf)return run();const sc=document.createElement("script");sc.src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js";sc.onload=run;sc.onerror=()=>toast("PDF library could not load. Check your connection and try again.");document.head.appendChild(sc);return;}if(kind==="print"){const w=window.open("","_blank");if(!w)return toast("Please allow pop-ups to print the report.");const styles=[...document.querySelectorAll("style")].map(x=>x.innerHTML).join("\n");w.document.write(`<!doctype html><html><head><title>${esc(R.title)} report</title><style>${styles}body{background:#fff;color:#172033;padding:18px}.pnl{border:0}.report-hero{background:#102f43!important;color:#fff!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}.report-chart,.tile{break-inside:avoid}tr{break-inside:avoid}thead{display:table-header-group}@page{size:A4 landscape;margin:10mm}</style></head><body>${R.html}</body></html>`);w.document.close();w.onload=()=>w.print();}}
 const rSubs = () => {
   const k = S.tasks.filter(x => x.parent_id === S.open);
   $("#sp").textContent = k.length ? `(${k.filter(x => x.done).length} of ${k.length} done)` : "";
@@ -1142,7 +1237,8 @@ document.addEventListener("click", async e => {
 
   const g = s => e.target.closest(s), m = $("#cmenu"); let x;
   { const am = $("#acctMenu"); if (g("#acctBtn")) { am.classList.toggle("hide"); return; } if (am && (!g("#acct") || g("#out") || g("#pwd"))) am.classList.add("hide"); }
-  if ((x = g("[data-person]")) && !g(".dd")) { e.stopImmediatePropagation(); return openPerson(x.dataset.person); }   // click any avatar or Progress button
+  if ((x = g("[data-person-filter]"))) { S.personFilter=x.dataset.personFilter; return openPerson(x.dataset.personId); }
+  if ((x = g("[data-person]")) && !g(".dd")) { e.stopImmediatePropagation(); S.personFilter="all"; return openPerson(x.dataset.person); }   // click any avatar or Progress button
   if (e.target.id === "dlg") return closeDlg();
   if (g("#cr")) { const b = $("#cr").getBoundingClientRect(); m.style.left = Math.max(8, Math.min(b.left, innerWidth - 190)) + "px"; m.style.top = (b.bottom + 4) + "px"; return m.classList.toggle("hide"); }
   if ((x = g("[data-label-rename]"))) {
@@ -1179,15 +1275,15 @@ document.addEventListener("keydown", e => {
 function render() {
   const p = proj(), mine = S.scope === "mine";
   $("#sb").innerHTML = `<div class="br">Tasklane</div><button class="btn p" id="cr" type="button" aria-haspopup="menu">＋ Create</button>
-    <div class="pjrow"><button class="pj ${mine ? "on" : ""}" data-sc="mine">✓ My tasks</button><button class="plus mytasks-plus" data-cnew="task" data-cmine="1" aria-label="New task" title="New task">＋</button></div><button class="pj ${S.scope === "inbox" ? "on" : ""}" data-sc="inbox">✉ Inbox${(S.notifs.filter(n => !n.read).length + urgent()) ? `<em>${S.notifs.filter(n => !n.read).length + urgent()}</em>` : ""}</button><button class="pj ${S.scope === "teams" ? "on" : ""}" data-sc="teams">♧ Teams</button><button class="pj ${S.scope === "portfolio" ? "on" : ""}" data-sc="portfolio">▤ Portfolio</button><button class="pj ${S.scope === "indep" ? "on" : ""}" data-sc="indep">◌ Independent tasks</button>${inAnyGroup() ? `<button class="pj ${S.scope === "people" ? "on" : ""}" data-sc="people">◔ People &amp; progress</button>` : ""}<div class="sh pjrow projects-heading" style="justify-content:space-between">Projects<button class="plus projects-plus" data-cnew="project" aria-label="New project" title="New project">＋</button></div>` +
+    <div class="pjrow"><button class="pj ${mine ? "on" : ""}" data-sc="mine">✓ My tasks</button><button class="plus mytasks-plus" data-cnew="task" data-cmine="1" aria-label="New task" title="New task">＋</button></div><button class="pj ${S.scope === "inbox" ? "on" : ""}" data-sc="inbox">✉ Inbox${(S.notifs.filter(n => !n.read).length + urgent()) ? `<em>${S.notifs.filter(n => !n.read).length + urgent()}</em>` : ""}</button><button class="pj ${S.scope === "teams" ? "on" : ""}" data-sc="teams">♧ Teams</button><button class="pj ${S.scope === "portfolio" ? "on" : ""}" data-sc="portfolio">▤ Portfolio</button><button class="pj ${S.scope === "indep" ? "on" : ""}" data-sc="indep">◌ Independent tasks</button>${inAnyGroup() ? `<button class="pj ${S.scope === "people" ? "on" : ""}" data-sc="people">◔ People &amp; progress</button>` : ""}${(isSuperAdmin() || S.projects.some(p=>p.created_by===S.me.id)) ? `<button class="pj ${S.scope === "reports" ? "on" : ""}" data-sc="reports">▤ Reports &amp; analytics</button>` : ""}<div class="sh pjrow projects-heading" style="justify-content:space-between">Projects<button class="plus projects-plus" data-cnew="project" aria-label="New project" title="New project">＋</button></div>` +
     '<input id="pq" type="search" placeholder="Search projects" aria-label="Search projects" autocomplete="off" value="' + esc(S.projQ || "") + '"><div id="pjlist">' + projList() + "</div>" +
     "";
-  $("#title").textContent = mine ? "My tasks" : S.scope === "inbox" ? "Inbox" : S.scope === "teams" ? "Teams" : S.scope === "portfolio" ? "Portfolio" : S.scope === "indep" ? "Independent tasks" : S.scope === "people" ? "People & progress" : p ? p.name : "";
+  $("#title").textContent = mine ? "My tasks" : S.scope === "inbox" ? "Inbox" : S.scope === "teams" ? "Teams" : S.scope === "portfolio" ? "Portfolio" : S.scope === "indep" ? "Independent tasks" : S.scope === "people" ? "People & progress" : S.scope === "reports" ? "Reports & analytics" : p ? p.name : "";
   $("#tabs").innerHTML = (mine || p) ? (mine ? [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["files", "Files"]] : [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["time", "Timeline"], ["dash", "Dashboard"], ["team", "Team"], ["files", "Files"]]).map(([k, l]) => `<button class="${curView() === k ? "on" : ""}" data-view="${k}">${l}</button>`).join("") + '<button class="btn" id="expBtn" style="margin:4px 8px 4px auto">Export</button>' + (p && p.created_by === S.me.id ? '<button class="btn" id="renP" style="margin:4px 0">Rename project</button><button class="btn d" id="delP" style="margin:4px 0">Delete project</button>' : "") : "";
   const q = S.q.toLowerCase();
   const all = S.tasks.filter(t => !t.parent_id && t.title.toLowerCase().includes(q));
   let h;
-  if (S.scope === "inbox") h = inbox(); else if (S.scope === "teams") h = teamsView(); else if (S.scope === "portfolio") h = portfolio(); else if (S.scope === "indep") h = indepView(); else if (S.scope === "people") h = peopleView(); else if (mine) {
+  if (S.scope === "inbox") h = inbox(); else if (S.scope === "teams") h = teamsView(); else if (S.scope === "portfolio") h = portfolio(); else if (S.scope === "indep") h = indepView(); else if (S.scope === "people") h = peopleView(); else if (S.scope === "reports") h = reportsView(); else if (mine) {
     const L = S.tasks.filter(t => t.assignee_id === S.me.id && t.title.toLowerCase().includes(q));   // includes subtasks assigned to me
     const mv = curView();
     h = mv === "board" ? myBoard(L) : mv === "cal" ? cal(L) : mv === "files" ? filesView(S.tasks.filter(t => t.assignee_id === S.me.id)) :
@@ -1493,6 +1589,13 @@ document.addEventListener("click", async e => {
     return void window.open("https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(t.title) + "&dates=" + ymd(s0) + "/" + ymd(addD(e0, 1)) + "&details=" + encodeURIComponent([pj ? "Project: " + pj.name : "", t.description || ""].filter(Boolean).join("\n\n")), "_blank", "noopener");
   }
   if (g("#impGo")) return impRun();
+  if (g("#repType")) { return; }
+  if (g("#repGenerate")) return buildReport();
+  if (g("#repCsv")) return exportReport("csv");
+  if (g("#repXlsx")) return exportReport("xlsx");
+  if (g("#repPdf")) return exportReport("pdf");
+  if (g("#repPrint")) return exportReport("print");
+
   if (g("#expBtn")) { const pj = proj(); return pj ? openExport(pj.name, S.tasks.filter(t => inP(t, pj.id) || (t.parent_id && (par => !!par && inP(par, pj.id))(S.tasks.find(x => x.id === t.parent_id))))) : openExport("My tasks", S.tasks.filter(t => t.assignee_id === S.me.id)); }
   if (g("#expOne")) { const t = S.tasks.find(a => a.id === S.open); return t && openExport(t.title, [t, ...S.tasks.filter(x => x.parent_id === t.id)]); }
   if ((x = g("[data-exp]"))) return doExport(x.dataset.exp);
@@ -1698,6 +1801,31 @@ document.addEventListener("drop", e => {
 document.addEventListener("toggle", e => {        // remember which team member lists are open across re-renders
   const d = e.target; if (d.dataset && d.dataset.tdet) { d.open ? S.openTeams.add(d.dataset.tdet) : S.openTeams.delete(d.dataset.tdet); }
 }, true);
+
+function setReportDateDefaults() {
+  const kind=$("#repType")?.value||"project", id=$("#repTarget")?.value;
+  const from=$("#repFrom"), to=$("#repTo");
+  if(!from||!to) return;
+  if(kind!=="project"||!id) { from.value=""; to.value=""; return; }
+  const p=S.projects.find(x=>x.id===id);
+  const tasks=S.tasks.filter(t=>p&&inP(t,p.id)&&t.status!=="draft");
+  const starts=tasks.map(t=>t.start_date).filter(Boolean).sort();
+  const dues=tasks.map(t=>t.due_date).filter(Boolean).sort();
+  from.value=starts[0]||p?.start_date||"";
+  to.value=dues[dues.length-1]||p?.end_date||"";
+}
+document.addEventListener("change", e => {
+  if (e.target && e.target.id === "repType") {
+    const kind=e.target.value, sel=$("#repTarget");
+    sel.innerHTML=kind==="project"?`<option value="">Select a project</option>${reportProjects().map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}`:`<option value="">Select a person</option>${reportPeople().map(u=>`<option value="${u.id}">${esc(u.name)} · ${esc(u.email)}</option>`).join("")}`;
+    $("#repFrom").value=""; $("#repTo").value="";
+    $("#reportResult").innerHTML=""; S.report=null;
+  }
+  if(e.target && e.target.id==="repTarget") {
+    setReportDateDefaults();
+    $("#reportResult").innerHTML=""; S.report=null;
+  }
+});
 
 document.addEventListener("click", e => {           // dashboard tiles: click to list those tasks, click again to hide
   const x = e.target.closest("[data-dashf]"), p = proj(); if (!x || !p) return;
