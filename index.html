@@ -244,11 +244,12 @@ const kindOk = (k, t) => k === "task" ? !t.parent_id : k === "sub" ? !!t.parent_
 const inPS = (t, pid) => inP(t, pid) || S.tasks.some(x => x.id === t.parent_id && inP(x, pid));
 const pick = (key, label, opts, val = S.flt[key] || "") => `<div class="fc"><span>${label}</span><select data-flt="${key}" aria-label="${label}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
 const kindPick = key => pick(key, "Show", [["", "Tasks and subtasks"], ["task", "Tasks only"], ["sub", "Subtasks only"]]);
-const tagOk = t => !S.flt.tag || [t, S.tasks.find(x => x.id === t.parent_id)].some(x => x && (x.tags || []).includes(S.flt.tag));
-const dashProj = () => S.flt.dproj === "*" ? { id: "*", sections: [...new Set(S.projects.flatMap(secs))] } : proj();
+const tagOk = t => !S.flt.tag || [t, S.tasks.find(x => x.id === t.parent_id)].some(x => x && (x.section === S.flt.tag || (x.tags || []).includes(S.flt.tag)));
+const goalsOf = p => [...new Set([...(p.id === "*" ? S.projects : [p]).flatMap(projectLabels).filter(x => x !== "Unlabelled"), ...S.tasks.filter(t => inPS(t, p.id)).flatMap(t => t.tags || [])])];
+const dashProj = () => S.flt.dproj === "*" ? { id: "*", sections: [...new Set(S.projects.flatMap(projectLabels))].filter(x => x !== "Unlabelled") } : proj();
 const initials = n => { const w = String(n).split(/[\s._-]+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[w.length - 1][0] : (w[0] || "?").slice(0, 2)).toUpperCase(); };
 const colourPeople = () => [...S.users].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at))).forEach((u, i) => u.color = `hsl(${Math.round(i * 137.508) % 360} 58% 36%)`);
-let closedLg; try { closedLg = new Set(JSON.parse(localStorage.getItem("tl_closed") || "[]")); } catch (_) { closedLg = new Set(); }
+let openLg; try { openLg = new Set(JSON.parse(localStorage.getItem("tl_open") || "[]")); } catch (_) { openLg = new Set(); }
 const PRIORITIES = ["", "High", "Medium", "Low"];
 
 let tt;
@@ -654,7 +655,7 @@ const row = t => `<div class="row" data-open="${t.id}">
   ${t.priority ? `<span class="pr ${t.priority}">${t.priority}</span>` : ""}
   <span class="due ${od(t) ? "od" : ""}">${fd(t.due_date)}${od(t) ? ` · ${taskDelayDays(t)}d late` : ""}</span>${av(t.assignee_id)}</div>`;
 const grp = (name, L) => `<section class="grp"><h3>${esc(name)} (${L.length})</h3>${L.map(row).join("")}</section>`;
-const projectLabelGroup = (name, L) => `<details class="project-label" data-lg="${esc(S.scope + "|" + name)}" ${closedLg.has(S.scope + "|" + name) ? "" : "open"}>
+const projectLabelGroup = (name, L) => `<details class="project-label" data-lg="${esc(S.scope + "|" + name)}" ${openLg.has(S.scope + "|" + name) ? "open" : ""}>
   <summary><span>${esc(name)}</span><span class="due">${L.length} task${L.length === 1 ? "" : "s"}</span></summary>
   ${name !== "Unlabelled" ? `<div class="project-label-actions"><button type="button" class="label-edit-btn" data-label-rename="${esc(name)}" title="Rename label">✎ Edit label</button><button type="button" class="label-delete-btn" data-label-delete="${esc(name)}" title="Delete label">Delete</button></div>` : ""}
   <div class="project-label-body">${L.map(row).join("")}<div class="addtask"><button class="btn" type="button" data-addpop="${esc(name === "Unlabelled" ? "" : name)}">＋ Add task</button></div></div>
@@ -836,7 +837,7 @@ const dash = (L, p) => {
   const wl = o.filter(t => t.due_date && t.due_date >= td && t.due_date <= addD(td, 7)), ol = o.filter(od);
   const F = S.dashF && S.dashFp === p.id ? S.dashF : null, sel = k => F === k ? "sel" : "";
   const tile = (a, b, k) => `<div class="tile click ${sel(k)}" data-dashf="${esc(k)}" role="button" tabindex="0"><b>${a}</b><span>${b}</span></div>`;
-  const sc = secs(p).map(s => { const g = L.filter(t => secOf(t, p) === s); return [s, g.filter(t => t.done).length, g.length]; });
+  const sc = [...new Set([...projectLabels(p), ...L.map(t => listLabelOf(t, p))])].map(s => { const g = L.filter(t => listLabelOf(t, p) === s); return [s, g.filter(t => t.done).length, g.length]; });
   const projectTasks = S.tasks.filter(t => inP(t, p.id) && t.status !== "draft" && tagOk(t));
   const memberIds = projectMemberIds(p, projectTasks);
   const us = S.users.filter(u => memberIds.includes(u.id)).map(u => ({ n: u.name, c: projectTasks.filter(t => !t.done && t.assignee_id === u.id).length, col: u.color, k: "usr:" + u.id }));
@@ -849,7 +850,7 @@ const dash = (L, p) => {
     else if (F === "week") { T = wl; title = "Due in the next 7 days"; }
     else if (F === "open") { T = o; title = "Open tasks"; }
     else if (F === "done") { T = L.filter(t => t.done).sort((a, b) => String(b.updated_at || b.created_at || "") < String(a.updated_at || a.created_at || "") ? -1 : 1); title = "Completed tasks"; }
-    else if (F.startsWith("sec:")) { const n = F.slice(4); T = L.filter(t => secOf(t, p) === n); title = "Section: " + n; }
+    else if (F.startsWith("sec:")) { const n = F.slice(4); T = L.filter(t => listLabelOf(t, p) === n); title = "Goal / Deliverable: " + n; }
     else if (F === "usr:none") { T = projectTasks.filter(t => !t.done && !t.assignee_id); title = "Open work: Unassigned"; }
     else if (F.startsWith("usr:")) { const id = F.slice(4), u = U(id); T = projectTasks.filter(t => !t.done && t.assignee_id === id); title = "Open work: " + (u ? u.name : "Unknown"); }
     if (F !== "done") T = [...T].sort(byDue);
@@ -861,7 +862,7 @@ const dash = (L, p) => {
   const impact = delayed.filter(t => dependentsOf(t).length);
   const delayPanel = `<div class="pnl" style="margin-top:12px"><h3>Schedule delay analysis</h3><div class="tiles"><div class="tile"><b>${delayed.length}</b><span>Open tasks overdue</span></div><div class="tile"><b>${delayed.reduce((n,t)=>n+taskDelayDays(t),0)}</b><span>Combined overdue task-days</span></div><div class="tile"><b>${impact.length}</b><span>Overdue tasks blocking downstream work</span></div><div class="tile"><b>${endSlip}</b><span>Projected project delay (days)</span></div></div><div class="due">${currentProject?.end_date ? `Current project end date: ${fd(currentProject.end_date)}.` : "Set a project end date to compare progress against the planned finish."} ${o.length ? "Project finish risk is an indicator based on overdue work and the current schedule, not a calculated critical-path forecast." : "All top-level project tasks are complete."}</div>${delayed.length ? `<h4>Delayed tasks and downstream impact</h4>${delayed.sort((a,b)=>taskDelayDays(b)-taskDelayDays(a)).map(t=>`<div class="row" data-open="${t.id}"><span class="ti">${esc(t.title)}${dependentsOf(t).length ? `<span class="due"> · affects ${dependentsOf(t).length} downstream task(s)</span>` : ""}</span><span class="due od">${taskDelayDays(t)} days late</span>${av(t.assignee_id)}</div>`).join("")}` : `<div class="due">No currently overdue open tasks.</div>`}</div>`;
   return `<div class="tiles">${tile(L.length ? Math.round((L.length - o.length) / L.length * 100) + "%" : "0%", "complete", "done")}${tile(o.length, "open tasks", "open")}${tile(ol.length, "overdue", "overdue")}${tile(wl.length, "due this week", "week")}</div>${list}${delayPanel}
-  <div class="two"><div class="pnl"><h3>Tasks by section (completed / total)</h3>${sc.map(([s, d, n]) => { const pc = n ? Math.round(d / n * 100) : 0; return hb(s, pc, 100, "var(--ac)", "sec:" + s, F === "sec:" + s, `${d}/${n} (${pc}%)`); }).join("")}</div>
+  <div class="two"><div class="pnl"><h3>Task by Goal / Deliverable</h3>${sc.map(([s, d, n]) => { const pc = n ? Math.round(d / n * 100) : 0; return hb(s, pc, 100, "var(--ac)", "sec:" + s, F === "sec:" + s, `${d}/${n} (${pc}%)`); }).join("")}</div>
   <div class="pnl"><h3>Open work by project member</h3>${us.map(x => hb(x.n, x.c, mu, x.col, x.k, F === x.k)).join("")}</div></div>`;
 };
 /* ---------- Reports & delay analysis ---------- */
@@ -1019,9 +1020,9 @@ const teamCard = (t, p) => {
   const base = (t.team_members || []).map(m => m.user_id), extra = p ? S.tasks.filter(x => inP(x, p.id) && x.assignee_id).map(x => x.assignee_id) : [];
   const ids = [...new Set([...base, ...extra])].filter(id => U(id)), own = !!t.id && t.created_by === S.me.id, rest = S.users.filter(u => !ids.includes(u.id));
   const open = id => S.tasks.filter(x => !x.done && x.assignee_id === id && (!p || inP(x, p.id))).length;
-  const isOpen = p ? true : S.openTeams.has(t.id);
+  const tKey = t.id || "p:" + p.id, isOpen = S.openTeams.has(tKey);
   return `<div class="pnl"><h3>${esc(t.name)}${own ? ` <button class="btn" data-renteam="${t.id}" style="font-size:13px;padding:2px 8px">Rename</button> <button class="btn d" data-delteam="${t.id}" style="font-size:13px;padding:2px 8px">Delete</button>` : ""}</h3>
-    <details class="tm" ${t.id ? `data-tdet="${t.id}"` : ""} ${isOpen ? "open" : ""}><summary>${ids.length} member${ids.length === 1 ? "" : "s"} <span style="display:inline-flex;gap:2px;vertical-align:middle;margin-left:6px">${ids.slice(0, 6).map(i => av(i)).join("")}</span>${ids.length > 6 ? " +" + (ids.length - 6) : ""}</summary>
+    <details class="tm" data-tdet="${tKey}" ${isOpen ? "open" : ""}><summary>${ids.length} member${ids.length === 1 ? "" : "s"} <span style="display:inline-flex;gap:2px;vertical-align:middle;margin-left:6px">${ids.slice(0, 6).map(i => av(i)).join("")}</span>${ids.length > 6 ? " +" + (ids.length - 6) : ""}</summary>
     ${ids.map(id => `<div class="row" style="cursor:default">${av(id)}<span class="ti">${esc(U(id).name)} <span class="due">${esc(U(id).email)}</span></span><span class="due">${open(id)} open</span><button class="btn" data-person="${id}" style="font-size:13px;padding:2px 8px">Progress</button>${own && id !== t.created_by && base.includes(id) ? `<button class="btn d" data-rmmem="${t.id}|${id}" aria-label="Remove ${esc(U(id).name)}">Remove</button>` : ""}</div>`).join("")}
     ${own ? `<div style="margin-top:10px"><span class="due">Add a team member</span>${teamPickerHtml(t.id, [])}<button class="btn p" data-addmem="${t.id}" type="button" style="margin-top:6px">Add to team</button></div>` : ""}</details></div>`;
 };
@@ -1353,7 +1354,7 @@ function render() {
     const L = all.filter(t => inP(t, p.id));
     h = S.view === "board" ? board(p, L) : S.view === "cal" ? `<div class="flt">${kindPick("cal")}</div>` + cal(S.tasks.filter(t => inPS(t, p.id) && kindOk(S.flt.cal, t) && t.title.toLowerCase().includes(q))) :
       S.view === "time" ? `<div class="flt">${kindPick("kind")}${pick("who", "Assignee", [["", "Everyone"], ["none", "Unassigned"], ...S.users.map(u => [u.id, u.name])])}${pick("state", "Status", [["", "Any status"], ...Object.entries(STL).map(([k, v]) => [k, v[0]])])}${pick("prio", "Priority", [["", "Any priority"], ...PRIORITIES.slice(1).map(x => [x, x])])}</div>` + tl(S.tasks.filter(t => inPS(t, p.id) && t.title.toLowerCase().includes(q) && kindOk(S.flt.kind, t) && (!S.flt.who || (t.assignee_id || "none") === S.flt.who) && (!S.flt.state || taskState(t) === S.flt.state) && (!S.flt.prio || t.priority === S.flt.prio)), p) :
-      S.view === "dash" ? (dp => `<div class="flt">${pick("dproj", "Project", [["*", "All projects"], ...S.projects.map(x => [x.id, x.name])], dp.id)}${pick("tag", "Goal / Deliverable", [["", "All"], ...[...new Set(S.tasks.flatMap(t => t.tags || []))].sort().map(x => [x, x])])}</div>` + dash(S.tasks.filter(t => !t.parent_id && inP(t, dp.id) && tagOk(t) && t.title.toLowerCase().includes(q)), dp))(dashProj()) : S.view === "team" ? teamTab(p) : S.view === "files" ? filesView(S.tasks.filter(t => inP(t, p.id))) :
+      S.view === "dash" ? (dp => `<div class="flt">${pick("dproj", "Project", [["*", "All projects"], ...S.projects.map(x => [x.id, x.name])], dp.id)}${pick("tag", "Goal / Deliverable", [["", "All"], ...goalsOf(dp).map(x => [x, x])])}</div>` + dash(S.tasks.filter(t => !t.parent_id && inP(t, dp.id) && tagOk(t) && t.title.toLowerCase().includes(q)), dp))(dashProj()) : S.view === "team" ? teamTab(p) : S.view === "files" ? filesView(S.tasks.filter(t => inP(t, p.id))) :
       `<div class="inline-actions"><button class="btn" data-lgall="1">Expand all</button><button class="btn" data-lgall="0">Collapse all</button></div>` + [...projectLabels(p), ...([...new Set(L.map(t => listLabelOf(t, p)))].filter(x => !projectLabels(p).includes(x)))].map(s => projectLabelGroup(s, L.filter(t => listLabelOf(t, p) === s))).join("") +
         `<div class="addtask"><input class="ar" id="ns" placeholder="+ Create project label" aria-label="Create project label"></div>`;
   } else h = '<div class="empty">Create your first project in the sidebar.</div>';
@@ -1723,7 +1724,7 @@ document.addEventListener("click", async e => {
     $("#cm").value = ""; return loadFeed();
   }
   if ((x = g("[data-view]"))) { S.view = x.dataset.view; if (S.view === "files") S.filesLoaded = false; return render(); }
-  if ((x = g("[data-sc]"))) { S.scope = x.dataset.sc; S.flt.dproj = ""; closeP(); closeDlg(); return render(); }
+  if ((x = g("[data-sc]"))) { S.scope = x.dataset.sc; S.flt.dproj = S.flt.tag = ""; closeP(); closeDlg(); return render(); }
   if (g("[data-close]")) return closeP();
   if (g("#cmp")) { const t = S.tasks.find(a => a.id === S.open); await toggleDone(t); return openP(t.id); }
   if (g("#del")) {
@@ -1745,7 +1746,8 @@ document.addEventListener("change", e => {
     $("#repeatUnitLabel").textContent = el.value === "weekly" ? "week(s)" : el.value === "monthly" ? "month(s)" : "day(s)";
     return;
   }
-  if (el.dataset.flt) { const k = el.dataset.flt; if (k === "dproj" && el.value !== "*") { S.scope = el.value; S.flt.dproj = ""; } else S.flt[k] = el.value; return render(); }
+  if (el.dataset.flt) { const k = el.dataset.flt; if (k === "dproj") S.flt.tag = "";
+    if (k === "dproj" && el.value !== "*") { S.scope = el.value; S.flt.dproj = ""; } else S.flt[k] = el.value; return render(); }
   if (el.id === "impFile") return impLoad(el.files && el.files[0]);
   if (el.dataset.pcol) return setProjCollab(el);
   if (el.dataset.pset) return setProjSetting(el.dataset.pset, el.value);
@@ -1868,7 +1870,7 @@ document.addEventListener("drop", e => {
 
 document.addEventListener("toggle", e => {        // remember which team member lists are open across re-renders
   const d = e.target;
-  if (d.dataset && d.dataset.lg) { d.open ? closedLg.delete(d.dataset.lg) : closedLg.add(d.dataset.lg); try { localStorage.setItem("tl_closed", JSON.stringify([...closedLg])); } catch (_) {} }
+  if (d.dataset && d.dataset.lg) { d.open ? openLg.add(d.dataset.lg) : openLg.delete(d.dataset.lg); try { localStorage.setItem("tl_open", JSON.stringify([...openLg])); } catch (_) {} }
   if (d.dataset && d.dataset.tdet) { d.open ? S.openTeams.add(d.dataset.tdet) : S.openTeams.delete(d.dataset.tdet); }
 }, true);
 
