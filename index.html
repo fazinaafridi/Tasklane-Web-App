@@ -203,6 +203,13 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 .tlw .hd{position:sticky;top:0;z-index:4;background:var(--sf)}
 .tlw .th>b,.tlw .tn{position:sticky;left:0;z-index:3;background:var(--sf);border-right:1px solid var(--ln)}
 .tlw svg,.tlw .tl-today{z-index:1}
+.msd{position:relative}.msd summary{cursor:pointer;border:1px solid var(--ln);border-radius:8px;background:var(--sf);padding:7px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ms-l{position:absolute;z-index:30;top:100%;left:0;min-width:100%;width:max-content;max-width:320px;max-height:240px;overflow:auto;background:var(--sf);border:1px solid var(--ln);border-radius:8px;padding:6px 10px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.ms-l label{display:flex;gap:8px;align-items:center;padding:4px 0}.ms-l input{width:auto}
+.tlw .th>b,.tlw .tn{width:320px}
+.tn button{border:0;background:none;cursor:pointer;width:18px;padding:0;color:var(--ac)}
+.tn.l0{font-weight:700}.tn.l1{font-weight:600}.tn.ctx{color:var(--mu)}
+.tlw .bar.sum{top:12px;height:10px;border-radius:3px;background:var(--mu);padding:0}
 </style></head>
 <body>
 <section id="auth" class="hide">
@@ -239,7 +246,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S = { me: null, users: [], projects: [], tasks: [], scope: null, q: "", open: null, view: "list", m: new Date(), notifs: [], teams: [], att: [], openTeams: new Set(), newCollaborators: new Set(), pendingMentions: new Set(), report: null, flt: {} };
+const S = { me: null, users: [], projects: [], tasks: [], scope: null, q: "", open: null, view: "list", m: new Date(), notifs: [], teams: [], att: [], openTeams: new Set(), newCollaborators: new Set(), pendingMentions: new Set(), report: null, flt: {}, tlf: { proj: [], goal: [], kind: [], who: [], state: [], prio: [], from: "", to: "" }, tlOpen: new Set(), msOpen: null };
 const kindOk = (k, t) => k === "task" ? !t.parent_id : k === "sub" ? !!t.parent_id : true;
 const inPS = (t, pid) => inP(t, pid) || S.tasks.some(x => x.id === t.parent_id && inP(x, pid));
 const pick = (key, label, opts, val = S.flt[key] || "") => `<div class="fc"><span>${label}</span><select data-flt="${key}" aria-label="${label}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
@@ -689,40 +696,71 @@ const cal = L => {
   }
   return h + `</div></div><div class="lg"><span><i class="st-g"></i>Complete</span><span><i class="st-o"></i>Incomplete, not yet due</span><span><i class="st-r"></i>Overdue</span></div>`;
 };
-const tl = (L, p) => {
-  const T = L.filter(t => t.due_date || t.start_date).map(t => ({ t, s: t.start_date || t.due_date, e: t.due_date || t.start_date })).filter(x => x.e >= x.s).sort((a, b) => a.s < b.s ? -1 : 1);
-  if (!T.length) return '<div class="empty">Nothing scheduled. Give tasks a start and a due date.</div>';
-  const td = today(), mn = T.reduce((a, x) => x.s < a ? x.s : a, td), mx = T.reduce((a, x) => x.e > a ? x.e : a, td), n = dd(mn, mx) + 3, W = 32, H = 34, HH = 34, LW = 170;
-  const idx = new Map(T.map((x, i) => [x.t.id, i]));
-  let hd = ""; for (let i = 0; i < n; i++) {
-    const ds = addD(mn, i), dnum = +ds.slice(8), dt0 = new Date(ds + "T00:00");
-    hd += `<i style="width:${W}px;padding:2px 0;line-height:1.15" title="${dt0.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}">${dnum}${dnum === 1 || i === 0 ? `<small>${dt0.toLocaleDateString(undefined, { month: "short" })}</small>` : ""}</i>`;
-  }
-  const pct = t => { if (t.done) return 100; const k = S.tasks.filter(z => z.parent_id === t.id); return k.length ? Math.round(k.filter(z => z.done).length / k.length * 100) : 0; };
-  let svg = "";
-  T.forEach((x, i) => {
-    [...((S.td && S.td[x.t.id]) || [])].filter(d => idx.has(d)).forEach(d => { const j = idx.get(d), p = T[j], x1 = LW + (dd(mn, p.e) + 1) * W - 4, y1 = HH + j * H + H / 2, x2 = LW + dd(mn, x.s) * W, y2 = HH + i * H + H / 2, bad = p.e >= x.s && !p.t.done;
-    svg += `<path class="dep ${bad ? "bad" : ""}" marker-end="url(#ar)" d="M${x1},${y1} H${x1 + 6} V${y2} H${x2 - 1}"/>`; });
-  });
-  const first = secs(p)[0];
-  const st = t => {                         // one colour per task, first match wins
-    if (t.done) return ["g", "Completed"];
-    const prog = S.tasks.some(z => z.parent_id === t.id && z.done), started = (t.start_date || t.due_date) <= td, moved = secOf(t, p) !== first;
-    if (t.due_date && t.due_date < td) return ["r", "Delayed: past its due date"];
-    if (started && !moved && !prog) return ["r", "Delayed: start date passed, not started"];
-    if (moved || prog) return ["y", "In progress"];
-    if (depsOf(t).some(d => !d.done)) return ["o", "Waiting on a dependency"];
-    return ["n", "Not started"];
-  };
-  const cnt = { g: 0, r: 0, y: 0, o: 0, n: 0 }; T.forEach(x => cnt[st(x.t)[0]]++);
-  const rows = T.map(({ t, s, e }) => {
-    const left = dd(mn, s) * W, w = (dd(s, e) + 1) * W - 4, pc = pct(t), nm = (U(t.assignee_id) || {}).name || "", S_ = st(t);
-    const bar = t.type === "milestone"
-      ? `<button class="ms st-${S_[0]}" data-open="${t.id}" title="${esc(t.title)} · ${fd(s)} to ${fd(e)} · ${S_[1]}" aria-label="Milestone ${esc(t.title)}" style="left:${left + W / 2 - 9}px"></button>`
-      : `<button class="bar st-${S_[0]}" data-open="${t.id}" title="${esc(t.title)} · ${fd(s)} to ${fd(e)} · ${S_[1]} · ${pc}%" style="left:${left}px;width:${w}px"><u style="width:${pc}%"></u><span>${esc(nm)} ${pc ? pc + "%" : ""}</span></button>`;
-    return `<div class="th"><div class="tn" data-open="${t.id}" title="${esc(t.title)}">${t.parent_id ? "↳ " : ""}${esc(t.title)}</div><div class="tk" style="width:${n * W}px">${bar}</div></div>`;
+const msPick = (key, label, opts, none = "All") => { const v = S.tlf[key], names = opts.filter(o => v.includes(o[0])).map(o => o[1]);
+  return `<div class="fc"><span>${label}</span><details class="msd" data-ms="${key}" ${S.msOpen === key ? "open" : ""}><summary>${esc(names.length > 1 ? names.length + " selected" : names[0] || none)}</summary><div class="ms-l">${[["", none], ...opts].map(([k, l]) => `<label><input type="checkbox" data-msv="${key}" value="${esc(k)}" ${(k ? v.includes(k) : !v.length) ? "checked" : ""}>${esc(l)}</label>`).join("")}</div></details></div>`; };
+const tlView = p => {
+  const F = S.tlf, q = S.q.toLowerCase(), all = F.proj.includes("*");
+  const pids = all ? [...S.projects.map(x => x.id), "none"] : F.proj.length ? F.proj : [p.id];
+  const projects = pids.map(id => S.projects.find(x => x.id === id)).filter(Boolean);
+  const has = (k, v) => !F[k].length || F[k].includes(v);
+  const span = t => { const a = t.start_date || t.due_date, b = t.due_date || t.start_date; return a ? [a < b ? a : b, a < b ? b : a] : null; };
+  const match = (t, goal) => { const x = span(t); return has("kind", t.parent_id ? "sub" : "task") && has("who", t.assignee_id || "none") && has("state", taskState(t)) && has("prio", t.priority) && has("goal", goal) && t.title.toLowerCase().includes(q) && (!F.from || (!!x && x[1] >= F.from)) && (!F.to || (!!x && x[0] <= F.to)); };
+  const node = (t, goal, seen = new Set()) => { seen.add(t.id); const kids = S.tasks.filter(k => k.parent_id === t.id && !seen.has(k.id)).map(k => node(k, goal, seen)).filter(Boolean), ok = match(t, goal); return ok || kids.length ? { id: t.id, t, ok, kids, name: t.title } : null; };
+  const group = (id, name, kids) => kids.length ? { id, name, kids } : null;
+  const roots = pids.map(pid => {
+    const pj = S.projects.find(x => x.id === pid);
+    const tops = S.tasks.filter(t => (!t.parent_id || !S.tasks.some(x => x.id === t.parent_id)) && (pj ? inP(t, pid) : isIndep(t))).sort((a, b) => String((span(a) || ["9999"])[0]).localeCompare((span(b) || ["9999"])[0]));
+    if (!pj) return group("p:none", "No project (independent tasks)", tops.map(t => node(t, "Unlabelled")).filter(Boolean));
+    const goals = [...new Set([...projectLabels(pj), ...tops.map(t => listLabelOf(t, pj))])];
+    return group("p:" + pid, pj.name, goals.map(g => group("g:" + pid + ":" + g, g === "Unlabelled" ? "No Goal / Deliverable" : g, tops.filter(t => listLabelOf(t, pj) === g).map(t => node(t, g)).filter(Boolean))).filter(Boolean));
+  }).filter(Boolean);
+  const leaves = n => [...(n.t && n.ok ? [n.t] : []), ...(n.kids || []).flatMap(leaves)];
+  S.tlNodes = [];
+  const rows = [], walk = (n, lvl, code) => { if (n.kids && n.kids.length) S.tlNodes.push({ id: n.id, lvl, task: !!n.t }); rows.push({ n, lvl, code }); if (S.tlOpen.has(n.id)) (n.kids || []).forEach((k, i) => walk(k, lvl + 1, code + "." + (i + 1))); };
+  const index = n => { if (n.kids && n.kids.length) S.tlNodes.push({ id: n.id, task: !!n.t, goal: n.id.startsWith("g:"), proj: n.id.startsWith("p:") }); (n.kids || []).forEach(index); };
+  roots.forEach((n, i) => walk(n, 0, String(i + 1)));
+  S.tlNodes = []; roots.forEach(index);
+
+  const opt = a => a.map(x => [x, x]);
+  const bar = `<div class="flt">${msPick("proj", "Project", [["*", "All projects + independent"], ["none", "No project"], ...S.projects.map(x => [x.id, x.name])], "This project")}${msPick("goal", "Goal / Deliverable", opt([...new Set([...projects.flatMap(projectLabels), "Unlabelled"])]))}${msPick("kind", "Show", [["task", "Tasks"], ["sub", "Sub-tasks"]])}${msPick("who", "Assignee", [["none", "Unassigned"], ...S.users.map(u => [u.id, u.name])])}${msPick("state", "Status", Object.entries(STL).map(([k, v]) => [k, v[0]]))}${msPick("prio", "Priority", opt(PRIORITIES.slice(1)))}
+    ${["from", "to"].map(k => `<div class="fc"><span>${k === "from" ? "From date" : "To date"}</span><input type="date" data-tld="${k}" value="${F[k]}"></div>`).join("")}${pick("zoom", "Zoom", [["", "Day"], ["week", "Week"], ["month", "Month"]])}<button class="btn" data-tlclear>Clear filters</button></div>
+    <div class="inline-actions"><button class="btn" data-tlx="none">Collapse all</button><button class="btn" data-tlx="goals">Show goals</button><button class="btn" data-tlx="tasks">Show tasks</button><button class="btn" data-tlx="all">Expand all</button></div>`;
+  if (F.from && F.to && F.to < F.from) return bar + '<div class="empty">"To date" is before "From date".</div>';
+  if (!rows.length) return bar + '<div class="empty">No tasks match these filters.</div>';
+
+  const td = today(), spans = roots.flatMap(leaves).map(span).filter(Boolean);
+  const mn = F.from || spans.reduce((a, x) => x[0] < a ? x[0] : a, F.to && F.to < td ? F.to : td);
+  let mx = F.to || spans.reduce((a, x) => x[1] > a ? x[1] : a, td > mn ? td : mn);
+  if (!F.to) mx = addD(mx, 2);
+  const n = dd(mn, mx) + 1, W = { week: 10, month: 4 }[S.flt.zoom] || 32, H = 34, LW = 320;
+  const cells = []; for (let i = 0; i < n; i++) { const ds = addD(mn, i), d = new Date(ds + "T00:00");
+    const key = S.flt.zoom === "month" ? ds.slice(0, 7) : S.flt.zoom === "week" ? addD(ds, -((d.getDay() + 6) % 7)) : ds;
+    if (cells.length && cells[cells.length - 1].key === key) cells[cells.length - 1].w += W;
+    else cells.push({ key, w: W, a: S.flt.zoom === "month" ? d.toLocaleDateString(undefined, { month: "short" }) : d.getDate(), b: S.flt.zoom === "month" ? d.getFullYear() : (d.getDate() <= (S.flt.zoom ? 7 : 1) || !i) ? d.toLocaleDateString(undefined, { month: "short" }) : "" }); }
+  const hd = cells.map(c => `<i style="width:${c.w}px;line-height:1.15;padding:2px 0;overflow:hidden">${c.a}<small>${c.b}</small></i>`).join("");
+  const place = (s, e) => e < mn || s > mx ? null : { left: dd(mn, s < mn ? mn : s) * W, w: Math.max(4, (dd(s < mn ? mn : s, e > mx ? mx : e) + 1) * W - 3) };
+  const body = rows.map(({ n: r, lvl, code }) => {
+    const open = S.tlOpen.has(r.id), items = leaves(r), done = items.filter(t => t.done).length;
+    let mark = "", tip = "", info = "";
+    if (r.kids && r.kids.length) info = ` <span class="due">${done}/${items.length}</span>`;
+    if (r.t) {
+      const x = span(r.t), pos = x && place(...x), st = taskState(r.t), who = (U(r.t.assignee_id) || {}).name || "Unassigned";
+      tip = `${code} ${r.name} · ${who} · ${x ? fd(x[0]) + " to " + fd(x[1]) : "No dates"} · ${STL[st][0]}`;
+      if (!x) mark = '<span class="due" style="position:sticky;left:330px;line-height:34px">No dates</span>';
+      else if (pos) mark = r.t.type === "milestone" ? `<button class="ms st-${st}" data-open="${r.id}" title="${esc(tip)}" style="left:${pos.left}px"></button>` : `<button class="bar st-${st}" data-open="${r.id}" title="${esc(tip)}" style="left:${pos.left}px;width:${pos.w}px"><span>${esc(who)}</span></button>`;
+    } else {
+      const xs = items.map(span).filter(Boolean);
+      if (xs.length) { const s0 = xs.map(x => x[0]).sort()[0], e0 = xs.map(x => x[1]).sort().pop(), pos = place(s0, e0); tip = `${r.name} · ${fd(s0)} to ${fd(e0)} · ${done}/${items.length} done`;
+        if (pos) mark = `<div class="bar sum ${items.some(od) ? "st-r" : ""}" title="${esc(tip)}" style="left:${pos.left}px;width:${pos.w}px"><u style="width:${done / items.length * 100}%"></u></div>`; }
+    }
+    return `<div class="th"><div class="tn l${r.t ? 2 : lvl} ${r.t && !r.ok ? "ctx" : ""}" style="padding-left:${lvl * 16}px" ${r.t ? `data-open="${r.id}"` : ""} title="${esc(tip || r.name)}">${r.kids && r.kids.length ? `<button type="button" data-tlt="${esc(r.id)}" aria-label="${open ? "Collapse" : "Expand"}">${open ? "▾" : "▸"}</button>` : '<button type="button" disabled></button>'}<span class="due">${code}</span> ${esc(r.name)}${info}</div><div class="tk" style="width:${n * W}px">${mark}</div></div>`;
   }).join("");
-  return `<div class="tlw"><div style="position:relative;min-width:${LW + n * W}px"><div class="th hd" style="height:${HH}px"><b style="height:${HH}px"></b>${hd}</div>${rows}<div class="tl-today" style="left:${LW + dd(mn, td) * W + W / 2}px"></div><svg style="position:absolute;left:0;top:0;pointer-events:none" width="${LW + n * W}" height="${HH + T.length * H}"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="context-stroke"/></marker></defs>${svg}</svg></div><div class="lg">${[["g", "Completed"], ["r", "Delayed / overdue"], ["y", "In progress"], ["o", "Waiting on dependency"], ["n", "Not started"]].map(([k, l]) => `<span><i class="st-${k}"></i>${l} (${cnt[k]})</span>`).join("")}<span>◆ Milestone</span><span>Darker fill = progress</span><span>Grey arrow = dependency, red arrow = date clash</span><span>Red line = today</span></div>${L.length > T.length ? `<div class="due" style="margin-top:6px">${L.length - T.length} task(s) are not shown because they have no dates.</div>` : ""}</div>`;
+  const at = new Map(rows.map((r, i) => [r.n.id, i]));
+  let svg = "";
+  rows.forEach(({ n: r }, i) => { if (!r.t || !span(r.t)) return; depsOf(r.t).forEach(d => { const j = at.get(d.id), ds = span(d), x = span(r.t); if (j == null || !ds || ds[1] < mn || ds[1] > mx || x[0] < mn || x[0] > mx) return;
+    const x1 = LW + (dd(mn, ds[1]) + 1) * W - 3, y1 = H + j * H + H / 2, x2 = LW + dd(mn, x[0]) * W, y2 = H + i * H + H / 2;
+    svg += `<path class="dep ${ds[1] >= x[0] && !d.done ? "bad" : ""}" marker-end="url(#ar)" d="M${x1},${y1} H${x1 + 6} V${y2} H${x2 - 1}"/>`; }); });
+  return bar + `<div class="tlw"><div style="position:relative;min-width:${LW + n * W}px"><div class="th hd" style="height:${H}px"><b style="height:${H}px">Project › Goal › Task › Sub-task</b>${hd}</div>${body}${td >= mn && td <= mx ? `<div class="tl-today" style="left:${LW + dd(mn, td) * W + W / 2}px"></div>` : ""}<svg style="position:absolute;left:0;top:0;pointer-events:none" width="${LW + n * W}" height="${H + rows.length * H}"><defs><marker id="ar" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8z" fill="context-stroke"/></marker></defs>${svg}</svg></div></div><div class="lg">${Object.entries(STL).map(([k, v]) => `<span><i class="st-${k}"></i>${v[0]}</span>`).join("")}<span>Thin bar = project or goal summary</span><span>◆ Milestone</span><span>Red line = today</span></div>`;
 };
 /* ---------- project list in the sidebar ---------- */
 const projMeta = () => {                         // last activity and completion of every project
@@ -965,11 +1003,11 @@ async function loadFeed() {
   const id = S.open; if (!id) return;
   const [a, c] = await Promise.all([sb.from("task_activity").select("*").eq("task_id", id), sb.from("comments").select("*").eq("task_id", id)]);
   if (S.open !== id || !$("#feed")) return;
-  const ev = [...(a.data || []).map(x => ({ at: x.created_at, by: x.actor_id, text: x.body, act: 1 })), ...(c.data || []).map(x => ({ at: x.created_at, by: x.author_id, text: x.body }))].sort((x, y) => x.at < y.at ? -1 : 1);
+  const ev = [...(a.data || []).map(x => ({ at: x.created_at, by: x.actor_id, text: x.body, act: 1 })), ...(c.data || []).map(x => ({ at: x.created_at, by: x.author_id, text: x.body, id: x.id }))].sort((x, y) => x.at < y.at ? -1 : 1);
   $("#feed").innerHTML = ev.map(e => e.act
     ? `<div class="act">${av(e.by)}<span><b>${esc((U(e.by) || {}).name || "Someone")}</b> ${esc(e.text)} <span class="due">${when(e.at)}</span></span></div>`
-    : `<div class="act">${av(e.by)}<div><b>${esc((U(e.by) || {}).name || "Someone")}</b> <span class="due">${when(e.at)}</span><p>${mt(e.text)}</p></div></div>`).join("") || '<div class="due">No activity yet.</div>';
-  $("#feed").scrollTop = $("#feed").scrollHeight;
+    : `<div class="act">${av(e.by)}<div><b>${esc((U(e.by) || {}).name || "Someone")}</b> <span class="due">${when(e.at)}</span>${e.by === S.me.id && S.editC !== e.id ? ` <button class="btn" data-cedit="${e.id}" style="padding:0 6px;font-size:12px">Edit</button> <button class="btn d" data-cdel="${e.id}" style="padding:0 6px;font-size:12px">Delete</button>` : ""}${S.editC === e.id ? `<textarea id="cedit" class="sa" rows="2">${esc(e.text)}</textarea><button class="btn p" data-csave="${e.id}">Save</button> <button class="btn" data-ccancel>Cancel</button>` : `<p>${mt(e.text)}</p>`}</div></div>`).join("") || '<div class="due">No activity yet.</div>';
+  if (!S.editC) $("#feed").scrollTop = $("#feed").scrollHeight;
 }
 
 const inboxN = () => S.notifs.length ? S.notifs.map(n => `<div class="row" data-notif="${n.id}" style="${n.read ? "" : "border-left:3px solid var(--ac)"}">${av(n.actor_id)}<span class="ti ${n.read ? "" : "unread"}"><b>${esc((U(n.actor_id) || {}).name || "Someone")}</b> ${esc(n.body)}</span><span class="due">${when(n.created_at)}</span></div>`).join("") : '<div class="empty">You are all caught up.</div>';
@@ -1320,6 +1358,10 @@ document.addEventListener("click", async e => {
     p.sections = labels; S.tasks.forEach(t => { if (t.project_id === p.id && t.section === name) t.section = ""; }); render(); return toast("Label deleted. Tasks were kept.");
   }
   if ((x = g("[data-calnew]"))) { openCreate("task", { pid: (proj() || {}).id, mine: S.scope === "mine" }); $("#dts").value = $("#dtd").value = x.dataset.calnew; return; }
+  if ((x = g("[data-tlt]"))) { const k = x.dataset.tlt; S.tlOpen.has(k) ? S.tlOpen.delete(k) : S.tlOpen.add(k); return render(); }
+  if ((x = g("[data-tlx]"))) { const m = x.dataset.tlx; S.tlOpen = new Set(m === "none" ? [] : (S.tlNodes || []).filter(n => m === "all" || n.proj || (m === "tasks" && n.goal)).map(n => n.id)); return render(); }
+  if (g("[data-tlclear]")) { S.tlf = { proj: [], goal: [], kind: [], who: [], state: [], prio: [], from: "", to: "" }; return render(); }
+  if (!g(".msd")) { S.msOpen = null; document.querySelectorAll(".msd[open]").forEach(d => d.open = false); }
   if ((x = g("[data-lgall]"))) return document.querySelectorAll("details[data-lg]").forEach(d => d.open = x.dataset.lgall === "1");
   if ((x = g("[data-addpop]"))) return openCreate("task", { pid: (proj() || {}).id, section: x.dataset.addpop, mine: S.scope === "mine" });
   if ((x = g("[data-cnew]"))) return openCreate(x.dataset.cnew, { mine: !!x.dataset.cmine, pid: x.dataset.cmine ? undefined : (proj() || {}).id });
@@ -1353,7 +1395,7 @@ function render() {
   } else if (p) {
     const L = all.filter(t => inP(t, p.id));
     h = S.view === "board" ? board(p, L) : S.view === "cal" ? `<div class="flt">${kindPick("cal")}</div>` + cal(S.tasks.filter(t => inPS(t, p.id) && kindOk(S.flt.cal, t) && t.title.toLowerCase().includes(q))) :
-      S.view === "time" ? `<div class="flt">${kindPick("kind")}${pick("who", "Assignee", [["", "Everyone"], ["none", "Unassigned"], ...S.users.map(u => [u.id, u.name])])}${pick("state", "Status", [["", "Any status"], ...Object.entries(STL).map(([k, v]) => [k, v[0]])])}${pick("prio", "Priority", [["", "Any priority"], ...PRIORITIES.slice(1).map(x => [x, x])])}</div>` + tl(S.tasks.filter(t => inPS(t, p.id) && t.title.toLowerCase().includes(q) && kindOk(S.flt.kind, t) && (!S.flt.who || (t.assignee_id || "none") === S.flt.who) && (!S.flt.state || taskState(t) === S.flt.state) && (!S.flt.prio || t.priority === S.flt.prio)), p) :
+      S.view === "time" ? tlView(p) :
       S.view === "dash" ? (dp => `<div class="flt">${pick("dproj", "Project", [["*", "All projects"], ...S.projects.map(x => [x.id, x.name])], dp.id)}${pick("tag", "Goal / Deliverable", [["", "All"], ...goalsOf(dp).map(x => [x, x])])}</div>` + dash(S.tasks.filter(t => !t.parent_id && inP(t, dp.id) && tagOk(t) && t.title.toLowerCase().includes(q)), dp))(dashProj()) : S.view === "team" ? teamTab(p) : S.view === "files" ? filesView(S.tasks.filter(t => inP(t, p.id))) :
       `<div class="inline-actions"><button class="btn" data-lgall="1">Expand all</button><button class="btn" data-lgall="0">Collapse all</button></div>` + [...projectLabels(p), ...([...new Set(L.map(t => listLabelOf(t, p)))].filter(x => !projectLabels(p).includes(x)))].map(s => projectLabelGroup(s, L.filter(t => listLabelOf(t, p) === s))).join("") +
         `<div class="addtask"><input class="ar" id="ns" placeholder="+ Create project label" aria-label="Create project label"></div>`;
@@ -1716,6 +1758,13 @@ document.addEventListener("click", async e => {
     ta.dispatchEvent(new Event("input", { bubbles: true })); return;
   }
   if ((x = g("[data-mv]"))) { const n = +x.dataset.mv; S.m = n ? new Date(S.m.getFullYear(), S.m.getMonth() + n, 1) : new Date(); return render(); }
+  if ((x = g("[data-cedit]"))) { S.editC = x.dataset.cedit; return loadFeed(); }
+  if (g("[data-ccancel]")) { S.editC = null; return loadFeed(); }
+  if ((x = g("[data-csave]"))) { const v = $("#cedit").value.trim(); if (!v) return toast("Enter a comment, or use Delete.");
+    const r = await sb.from("comments").update({ body: v, mentions: S.users.filter(u => v.toLowerCase().includes("@" + u.name.toLowerCase())).map(u => u.id) }).eq("id", x.dataset.csave).select("id");
+    if (r.error || !r.data.length) return toast("Could not save the comment: " + (r.error ? r.error.message : "permission is missing. Run the comment SQL file in Supabase.")); S.editC = null; return loadFeed(); }
+  if ((x = g("[data-cdel]"))) { if (!confirm("Delete this comment?")) return; const r = await sb.from("comments").delete().eq("id", x.dataset.cdel).select("id");
+    if (r.error || !r.data.length) return toast("Could not delete the comment. " + (r.error ? r.error.message : "")); return loadFeed(); }
   if (g("#cmb")) {
     const v = $("#cm").value.trim(); if (!v) return;
     const m = S.users.filter(u => v.toLowerCase().includes("@" + u.name.toLowerCase())).map(u => u.id);
@@ -1724,7 +1773,7 @@ document.addEventListener("click", async e => {
     $("#cm").value = ""; return loadFeed();
   }
   if ((x = g("[data-view]"))) { S.view = x.dataset.view; if (S.view === "files") S.filesLoaded = false; return render(); }
-  if ((x = g("[data-sc]"))) { S.scope = x.dataset.sc; S.flt.dproj = S.flt.tag = ""; closeP(); closeDlg(); return render(); }
+  if ((x = g("[data-sc]"))) { S.scope = x.dataset.sc; S.flt.dproj = S.flt.tag = ""; S.tlf.proj = []; S.tlf.goal = []; closeP(); closeDlg(); return render(); }
   if (g("[data-close]")) return closeP();
   if (g("#cmp")) { const t = S.tasks.find(a => a.id === S.open); await toggleDone(t); return openP(t.id); }
   if (g("#del")) {
@@ -1746,6 +1795,8 @@ document.addEventListener("change", e => {
     $("#repeatUnitLabel").textContent = el.value === "weekly" ? "week(s)" : el.value === "monthly" ? "month(s)" : "day(s)";
     return;
   }
+  if (el.dataset.msv) { const k = el.dataset.msv, v = el.value, a = S.tlf[k]; S.tlf[k] = !v ? [] : v === "*" ? (el.checked ? ["*"] : []) : el.checked ? [...a.filter(x => x !== "*"), v] : a.filter(x => x !== v); if (k === "proj") S.tlf.goal = []; const top = el.parentElement.parentElement.scrollTop; render(); const l = $(`[data-ms="${k}"] .ms-l`); if (l) l.scrollTop = top; return; }
+  if (el.dataset.tld) { if (el.value && el.value < "2000") return; S.tlf[el.dataset.tld] = el.value; return render(); }
   if (el.dataset.flt) { const k = el.dataset.flt; if (k === "dproj") S.flt.tag = "";
     if (k === "dproj" && el.value !== "*") { S.scope = el.value; S.flt.dproj = ""; } else S.flt[k] = el.value; return render(); }
   if (el.id === "impFile") return impLoad(el.files && el.files[0]);
@@ -1871,6 +1922,7 @@ document.addEventListener("drop", e => {
 document.addEventListener("toggle", e => {        // remember which team member lists are open across re-renders
   const d = e.target;
   if (d.dataset && d.dataset.lg) { d.open ? openLg.add(d.dataset.lg) : openLg.delete(d.dataset.lg); try { localStorage.setItem("tl_open", JSON.stringify([...openLg])); } catch (_) {} }
+  if (d.dataset && d.dataset.ms) { if (d.open) S.msOpen = d.dataset.ms; else if (S.msOpen === d.dataset.ms) S.msOpen = null; }
   if (d.dataset && d.dataset.tdet) { d.open ? S.openTeams.add(d.dataset.tdet) : S.openTeams.delete(d.dataset.tdet); }
 }, true);
 
