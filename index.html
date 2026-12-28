@@ -249,7 +249,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S = { me: null, users: [], projects: [], tasks: [], scope: null, myFilter: "all", q: "", open: null, view: "list", m: new Date(), notifs: [], teams: [], att: [], openTeams: new Set(), newCollaborators: new Set(), pendingMentions: new Set(), report: null, flt: {}, rtype: "project", tlf: { proj: [], goal: [], kind: [], who: [], state: [], prio: [], from: "", to: "", rproj: [], rgoal: [], rkind: [], rwho: [], rstate: [], rprio: [], rfrom: "", rto: "" }, tlOpen: new Set(), msOpen: null };
+const S = { me: null, users: [], projects: [], tasks: [], scope: "mine", myFilter: "all", q: "", open: null, view: "list", m: new Date(), notifs: [], teams: [], att: [], openTeams: new Set(), newCollaborators: new Set(), pendingMentions: new Set(), report: null, flt: {}, rtype: "project", tlf: { proj: [], goal: [], kind: [], who: [], state: [], prio: [], from: "", to: "", rproj: [], rgoal: [], rkind: [], rwho: [], rstate: [], rprio: [], rfrom: "", rto: "" }, tlOpen: new Set(), msOpen: null };
 const kindOk = (k, t) => k === "task" ? !t.parent_id : k === "sub" ? !!t.parent_id : true;
 const inPS = (t, pid) => inP(t, pid) || S.tasks.some(x => x.id === t.parent_id && inP(x, pid));
 const pick = (key, label, opts, val = S.flt[key] || "") => `<div class="fc"><span>${label}</span><select data-flt="${key}" aria-label="${label}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
