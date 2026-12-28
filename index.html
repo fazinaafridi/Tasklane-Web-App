@@ -211,6 +211,7 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 .tn button{border:0;background:none;cursor:pointer;width:18px;padding:0;color:var(--ac)}
 .tn.l0{font-weight:700}.tn.l1{font-weight:600}.tn.ctx{color:var(--mu)}
 .tlw .bar.sum{top:12px;height:10px;border-radius:3px;background:var(--mu);padding:0}
+#dlg .task-create .more summary{background:#2e7d32;color:#fff;padding:9px 12px;border-radius:7px}
 </style></head>
 <body>
 <section id="auth" class="hide">
@@ -1272,7 +1273,7 @@ function openCreate(kind, o = {}) {
        <div class="inline-actions"><button class="btn p" data-dgo="project">Create project</button><button class="btn" data-dclose>Cancel</button></div></div>`
     : `<div class="wc task-create"><h1>New task</h1>
        <div class="fc"><span>Task name *</span><input id="dtn" placeholder="Enter task name" aria-label="Task name" autocomplete="off"></div>
-       <div class="fc"><span>Assignee</span>${combo("dta", mine ? S.me.id : "")}</div>
+       <div class="fr2"><div class="fc"><span>Assignee</span>${combo("dta", mine ? S.me.id : "")}</div><div class="fc"><span>Add collaborator</span><div class="pjchk">${S.users.filter(u => u.id !== S.me.id).map(u => `<label><input type="checkbox" data-dcol="${u.id}">${esc(u.name)} · ${esc(u.email)}</label>`).join("") || '<span class="due">No other registered members yet.</span>'}</div></div></div>
        <div class="fr2"><div class="fc"><span>Start date</span><input type="date" id="dts" value="${today()}" aria-label="Start date"></div><div class="fc"><span>Due date</span><input type="date" id="dtd" value="${mine ? today() : ""}" aria-label="Due date"></div></div>
        <div class="fc"><span>Description</span><div style="position:relative"><textarea id="dtde" rows="2" placeholder="What is this task about? Type @ to mention someone" aria-label="Description"></textarea><ul id="dmd" class="dd" role="listbox" hidden></ul></div></div>
        <details class="more"><summary>More options</summary><div class="more-body">
@@ -1344,6 +1345,7 @@ async function doCreate(kind, btn) {
       const sr = await sb.from("task_shares").insert(shares.map(user_id => ({ task_id: r.data.id, user_id })));
       if (sr.error) toast("Task created, but sharing could not be saved: " + sr.error.message);
     }
+    document.querySelectorAll("[data-dcol]:checked").forEach(c => S.newCollaborators.add(c.dataset.dcol));
     if (S.newCollaborators.size) {
       const cr = await sb.from("task_collaborators").insert([...S.newCollaborators].map(user_id => ({ task_id: r.data.id, user_id })));
       if (cr.error) toast("Task created, but one or more collaborators could not be added: " + cr.error.message);
@@ -1494,7 +1496,7 @@ function openP(id) {
     <span><button class="btn" id="gcal">Add to Google Calendar</button> <button class="btn" id="expOne">Export</button> <button class="btn" id="dup">Duplicate</button> ${mine ? '<button class="btn d" id="del">Delete</button>' : ""} <button class="btn" data-close>Close</button></span></div>
   <div class="statusline">${t.status === "draft" ? '<span class="draft">Draft · only you can see it. Assign it to someone to create it.</span>' : '<span class="draft">Created</span>'}</div>
   <input class="pt" data-f="title" value="${esc(t.title)}" aria-label="Task name" ${mine ? "" : "disabled title=\"Only the task creator can rename this task\""}>
-  <div class="fc" style="margin:8px 0"><span>Assignee</span><div style="display:flex;gap:6px;align-items:center">${combo("assigneeChoice", t.assignee_id)}<button class="btn" id="assignTask" type="button">Assign</button></div></div>
+  <div class="fr2" style="margin:8px 0"><div class="fc"><span>Assignee</span><div style="display:flex;gap:6px;align-items:center">${combo("assigneeChoice", t.assignee_id)}<button class="btn" id="assignTask" type="button">Assign</button></div></div><div class="fc"><span>Add collaborator</span><div id="collabs" class="pjchk due">Loading…</div></div></div>
   <div class="fr2"><div class="fc"><span>Start date</span><input type="date" data-f="start_date" value="${t.start_date || ""}" aria-label="Start date"></div><div class="fc"><span>Due date</span><input type="date" data-f="due_date" value="${t.due_date || ""}" aria-label="Due date"></div></div>
   ${t.parent_id ? '<div class="due">Recurring schedules are available for top-level tasks.</div>' : `<div class="fc" style="margin:8px 0"><span>Recurring task</span>${repeatSettingsHtml(t)}</div>`}
   <div class="fc" style="margin:8px 0"><span>Description</span><div style="position:relative"><textarea id="taskDesc" data-f="description" rows="3" placeholder="What is this task about? Type @ to mention someone">${esc(t.description)}</textarea><ul id="pmd" class="dd" role="listbox" hidden></ul></div></div>
@@ -1511,7 +1513,6 @@ function openP(id) {
       <div class="fc"><span>Owner</span>${mine ? `<div style="display:flex;gap:6px;align-items:center"><div style="flex:1;min-width:0"><select id="ownSel" aria-label="New owner">${S.users.map(u => `<option value="${u.id}" ${u.id === t.created_by ? "selected" : ""}>${esc(u.name)}${u.id === t.created_by ? " (current owner)" : ""}</option>`).join("")}</select></div><button class="btn" id="ownGo" type="button">Transfer ownership</button></div>` : `<div>${esc((U(t.created_by) || {}).name || "Unknown")}</div>`}</div></div>
     <div class="fc" style="margin:8px 0"><span>Goal / Deliverable (separate with commas)</span><input data-f="tags" value="${esc((t.tags || []).join(", "))}"></div>
     <div class="fc ${t.visibility === "shared" ? "" : "hide"}" id="shareRow" style="margin:8px 0"><span>Share with · access</span><div id="shr" class="due">Loading…</div></div>
-    <div class="fc" style="margin:8px 0"><span>Collaborators · follow this task and receive updates</span><div id="collabs" class="pjchk due">Loading…</div></div>
   </div></details>
   ${t.parent_id ? "" : `<h4>Subtasks <span id="sp"></span></h4><div id="subs"></div><div class="addtask"><input class="sa" id="sa" placeholder="+ Add subtask" aria-label="Add a subtask"><button class="btn" id="addSubtask" type="button">Add subtask</button></div>`}
   <h4>Attachments</h4><div class="due" style="margin-bottom:6px">Maximum file size is 2 MB. For larger files, paste a Google Drive link below.</div><div id="atts"></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="upBtn" type="button">Upload file</button><input type="file" id="fi" multiple class="hide"><input id="lk" class="sa" style="flex:1;min-width:140px;width:auto" placeholder="Or paste a Google Drive link" aria-label="Attachment link"><button class="btn" id="addLink" type="button">Add link</button></div>
