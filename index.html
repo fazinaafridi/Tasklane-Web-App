@@ -68,6 +68,7 @@ header input{margin-left:auto}
 .addtask{display:flex;gap:6px;align-items:center;margin:2px 0 8px}.addtask input{flex:1;min-width:0;margin:0}.addtask .btn{white-space:nowrap}
 .inline-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}.statusline{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.statusline .draft{font-size:13px;padding:4px 8px}
 .empty{color:var(--mu);padding:30px 0;text-align:center}
+.my-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 14px}.my-stat{border:1px solid var(--ln);border-radius:10px;background:var(--sf);padding:12px 14px;text-align:left;cursor:pointer}.my-stat:hover,.my-stat.active{border-color:var(--ac);background:var(--ac2)}.my-stat span{display:block;color:var(--mu);font-size:12px}.my-stat b{display:block;font-size:25px;margin-top:2px}.my-meta{display:block;color:var(--mu);font-size:11px;margin-top:3px}.my-completed{margin-top:16px;border:1px solid var(--ln);border-radius:9px;background:var(--sf);padding:10px 12px}.my-completed summary{cursor:pointer;font-weight:600}.my-completed .grp{margin-top:8px}@media(max-width:700px){.my-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #tabs{display:flex;gap:2px;padding:0 22px;background:var(--sf);border-bottom:1px solid var(--ln)}
 #tabs:empty{display:none}
 #tabs button{border:0;background:none;color:var(--mu);padding:8px 12px;border-bottom:2px solid transparent;cursor:pointer}
@@ -248,7 +249,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S = { me: null, users: [], projects: [], tasks: [], scope: null, q: "", open: null, view: "list", m: new Date(), notifs: [], teams: [], att: [], openTeams: new Set(), newCollaborators: new Set(), pendingMentions: new Set(), report: null, flt: {}, rtype: "project", tlf: { proj: [], goal: [], kind: [], who: [], state: [], prio: [], from: "", to: "", rproj: [], rgoal: [], rkind: [], rwho: [], rstate: [], rprio: [], rfrom: "", rto: "" }, tlOpen: new Set(), msOpen: null };
+const S = { me: null, users: [], projects: [], tasks: [], scope: null, myFilter: "all", q: "", open: null, view: "list", m: new Date(), notifs: [], teams: [], att: [], openTeams: new Set(), newCollaborators: new Set(), pendingMentions: new Set(), report: null, flt: {}, rtype: "project", tlf: { proj: [], goal: [], kind: [], who: [], state: [], prio: [], from: "", to: "", rproj: [], rgoal: [], rkind: [], rwho: [], rstate: [], rprio: [], rfrom: "", rto: "" }, tlOpen: new Set(), msOpen: null };
 const kindOk = (k, t) => k === "task" ? !t.parent_id : k === "sub" ? !!t.parent_id : true;
 const inPS = (t, pid) => inP(t, pid) || S.tasks.some(x => x.id === t.parent_id && inP(x, pid));
 const pick = (key, label, opts, val = S.flt[key] || "") => `<div class="fc"><span>${label}</span><select data-flt="${key}" aria-label="${label}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
@@ -1438,8 +1439,32 @@ function render() {
   if (S.scope === "inbox") h = inbox(); else if (S.scope === "teams") h = teamsView(); else if (S.scope === "portfolio") h = portfolio(); else if (S.scope === "indep") h = indepView(); else if (S.scope === "people") h = peopleView(); else if (S.scope === "reports") h = reportsView(); else if (mine) {
     const L = S.tasks.filter(t => t.assignee_id === S.me.id && t.title.toLowerCase().includes(q));   // includes subtasks assigned to me
     const mv = curView();
-    h = mv === "board" ? myBoard(L) : mv === "cal" ? `<div class="flt">${kindPick("cal")}</div>` + cal(L.filter(t => kindOk(S.flt.cal, t))) : mv === "files" ? filesView(S.tasks.filter(t => t.assignee_id === S.me.id)) :
-      grp("Assigned to me", L.filter(t => !t.done)) + addBox("") + grp("Completed", L.filter(t => t.done));
+    if (mv === "board") h = myBoard(L);
+    else if (mv === "cal") h = `<div class="flt">${kindPick("cal")}</div>` + cal(L.filter(t => kindOk(S.flt.cal, t)));
+    else if (mv === "files") h = filesView(S.tasks.filter(t => t.assignee_id === S.me.id));
+    else {
+      const open = L.filter(t => !t.done), n = today(), end = addD(n, 7);
+      const filter = S.myFilter || "all";
+      const filtered = open.filter(t => filter === "all" || (filter === "overdue" && t.due_date && t.due_date < n) || (filter === "today" && t.due_date === n) || (filter === "next7" && t.due_date > n && t.due_date <= end));
+      const ordered = [...filtered].sort((a,b) => {
+        const rank = t => !t.due_date ? 4 : t.due_date < n ? 0 : t.due_date === n ? 1 : t.due_date <= end ? 2 : 3;
+        return rank(a)-rank(b) || (a.due_date || "9999").localeCompare(b.due_date || "") || (a.title || "").localeCompare(b.title || "");
+      });
+      const stats = [
+        ["overdue","Overdue",open.filter(t=>t.due_date && t.due_date<n).length],
+        ["today","Due today",open.filter(t=>t.due_date===n).length],
+        ["next7","Next 7 days",open.filter(t=>t.due_date>n && t.due_date<=end).length],
+        ["all","All open",open.length]
+      ];
+      h = `<div class="my-summary">${stats.map(([k,label,count])=>`<button type="button" class="my-stat ${filter===k?"active":""}" data-myfilter="${k}"><span>${label}</span><b>${count}</b></button>`).join("")}</div>` +
+        (ordered.length ? ordered.map(t => {
+          const pr = S.projects.find(p=>p.id===t.project_id);
+          const goal = (t.tags || []).filter(Boolean).join(", ") || t.section || "";
+          const meta = [pr ? `Project: ${pr.name}` : "No project", goal ? `Goal: ${goal}` : "No goal"];
+          return `<div>${row(t)}<div class="my-meta" style="padding:0 12px 7px 48px">${esc(meta.join(" · "))}</div></div>`;
+        }).join("") : '<div class="empty">No open tasks in this view.</div>') +
+        addBox("") + `<details class="my-completed"><summary>Completed (${L.filter(t=>t.done).length})</summary>${grp("Completed",L.filter(t=>t.done))}</details>`;
+    }
   } else if (p) {
     const L = all.filter(t => inP(t, p.id));
     h = S.view === "board" ? board(p, L) : S.view === "cal" ? `<div class="flt">${kindPick("cal")}</div>` + cal(S.tasks.filter(t => inPS(t, p.id) && kindOk(S.flt.cal, t) && t.title.toLowerCase().includes(q))) :
@@ -1819,6 +1844,7 @@ document.addEventListener("click", async e => {
     if (r.error) return toast(r.error.message);
     $("#cm").value = ""; return loadFeed();
   }
+  if ((x = g("[data-myfilter]"))) { S.myFilter = x.dataset.myfilter; return render(); }
   if ((x = g("[data-view]"))) { S.view = x.dataset.view; if (S.view === "files") S.filesLoaded = false; return render(); }
   if ((x = g("[data-sc]"))) { S.scope = x.dataset.sc; S.flt.dproj = S.flt.tag = ""; S.tlf.proj = []; S.tlf.goal = []; closeP(); closeDlg(); return render(); }
   if (g("[data-close]")) return closeP();
