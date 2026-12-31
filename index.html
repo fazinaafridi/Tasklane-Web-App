@@ -666,7 +666,7 @@ const row = t => `<div class="row" data-open="${t.id}">
   <span class="due ${od(t) ? "od" : ""}">${fd(t.due_date)}${od(t) ? ` · ${taskDelayDays(t)}d late` : ""}</span>${av(t.assignee_id)}</div>`;
 const grp = (name, L) => `<section class="grp"><h3>${esc(name)} (${L.length})</h3>${L.map(row).join("")}</section>`;
 const projectLabelGroup = (name, L) => `<details class="project-label" data-goal="${esc(name)}" data-lg="${esc(S.scope + "|" + name)}" ${openLg.has(S.scope + "|" + name) ? "open" : ""}>
-  <summary><span>${esc(name === "Unlabelled" ? "No Goal / Deliverable" : name)}</span><span class="due">${L.length} task${L.length === 1 ? "" : "s"}</span></summary>
+  <summary ${name !== "Unlabelled" ? `draggable="true" data-dgoal="${esc(name)}" title="Drag to reorder" style="cursor:grab"` : ""}><span>${esc(name === "Unlabelled" ? "No Goal / Deliverable" : name)}</span><span class="due">${L.length} task${L.length === 1 ? "" : "s"}</span></summary>
   ${name !== "Unlabelled" ? `<div class="project-label-actions"><button type="button" class="label-edit-btn" data-label-rename="${esc(name)}" title="Rename Goal / Deliverable">✎ Edit</button><button type="button" class="label-delete-btn" data-label-delete="${esc(name)}" title="Delete Goal / Deliverable">Delete</button></div>` : ""}
   <div class="project-label-body">${L.map(t => row(t).replace('<div class="row"', `<div class="row" draggable="true" data-drag="${t.id}"`)).join("")}<div class="addtask"><button class="btn" type="button" data-addpop="${esc(name === "Unlabelled" ? "" : name)}">＋ Add task</button></div></div>
 </details>`;
@@ -784,13 +784,10 @@ const projList = () => {
 };
 
 /* ---------- people and their progress ---------- */
-const taskState = t => {                         // g completed, r delayed, y in progress, o waiting on a dependency, n not started
+const taskState = t => {                         // g completed, r delayed, y in progress (marked by the assignee), o waiting, n not started
   if (t.done) return "g";
-  const p = S.projects.find(x => x.id === t.project_id), td = today(), s0 = t.start_date || t.due_date;
-  const prog = S.tasks.some(z => z.parent_id === t.id && z.done), started = !!s0 && s0 <= td, moved = !!p && secOf(t, p) !== secs(p)[0];
-  if (t.due_date && t.due_date < td) return "r";
-  if (started && !moved && !prog) return "r";
-  if (moved || prog) return "y";
+  if (t.due_date && t.due_date < today()) return "r";
+  if (t.board_status === "Doing") return "y";
   return depsOf(t).some(d => !d.done) ? "o" : "n";
 };
 const STL = { g: ["Completed", "#6b8e23"], y: ["In progress", "#f2c200"], o: ["Waiting on dependency", "#ea7a1a"], r: ["Delayed / overdue", "#d64550"], n: ["Not started", "#8a97ad"] };
@@ -1513,6 +1510,7 @@ function openP(id) {
   const deps = S.tasks.filter(x => x.id !== t.id && ((S.td && S.td[t.id] && S.td[t.id].has(x.id)) || (t.parent_id ? !!x.parent_id && (x.parent_id === t.parent_id || (!!t.project_id && x.project_id === t.project_id)) : !x.parent_id && x.project_id === t.project_id)));   // same-project tasks plus anything already chosen
   $("#panel").innerHTML = `
   ${crumbsHtml(t)}<div class="ph"><button class="btn ${t.done ? "p" : ""}" id="cmp"${lock(t)}>✓ ${t.done ? "Completed" : "Mark complete"}</button>
+    ${!t.done && t.assignee_id === S.me.id ? `<button class="btn" id="startTask" type="button">${t.board_status === "Doing" ? "In progress ✓ (undo)" : "▶ Start task"}</button>` : ""}
     <span><button class="btn" id="gcal">Add to Google Calendar</button> <button class="btn" id="expOne">Export</button> <button class="btn" id="dup">Duplicate</button> ${mine ? '<button class="btn d" id="del">Delete</button>' : ""} <button class="btn" data-close>Close</button></span></div>
   <div class="statusline">${t.status === "draft" ? '<span class="draft">Draft · only you can see it. Assign it to someone to create it.</span>' : '<span class="draft">Created</span>'}</div>
   <input class="pt" data-f="title" value="${esc(t.title)}" aria-label="Task name" ${mine ? "" : "disabled title=\"Only the task creator can rename this task\""}>
@@ -1580,7 +1578,7 @@ document.addEventListener("click", async e => {
     try {
       const assignee_id = await resolveAssignee(choice.value); if (assignee_id === undefined) return;
       const was = t.status === "draft" && assignee_id;    // the database turns a draft into a real task on first assignment
-      await patch(t.id, { assignee_id });
+      await patch(t.id, { assignee_id, ...(assignee_id !== t.assignee_id && !t.done ? { board_status: "To do" } : {}) });
       { const ai = document.querySelector('.asq[data-for="assigneeChoice"]'), who = U(assignee_id); if (ai) ai.value = who ? who.name : ""; $("#assigneeChoice").value = assignee_id || ""; }
       if (was) { t.status = "created"; render(); openP(t.id); }
       toast(was ? "Task created and assigned." : "Assignee updated.");
@@ -1854,6 +1852,13 @@ document.addEventListener("click", async e => {
     if (await patch(t.id, { section: same || v })) { openP(t.id); toast("Saved ✓ Goal / Deliverable updated"); }
     return;
   }
+  if (g("#startTask")) {
+    const t = S.tasks.find(a => a.id === S.open); if (!t || t.assignee_id !== S.me.id) return;
+    const starting = t.board_status !== "Doing", d = depsOf(t).filter(x => !x.done);
+    if (starting && d.length) return toast("Blocked: finish " + d.map(x => '"' + x.title + '"').join(", ") + " first.");
+    if (await patch(t.id, { board_status: starting ? "Doing" : "To do" })) { openP(t.id); toast(starting ? "Marked in progress." : "Marked not started."); }
+    return;
+  }
   if (g("#cmb")) {
     const v = $("#cm").value.trim(); if (!v) return;
     const m = S.users.filter(u => v.toLowerCase().includes("@" + u.name.toLowerCase())).map(u => u.id);
@@ -1981,21 +1986,19 @@ document.addEventListener("input", e => {
 /* ---------- board drag and drop ---------- */
 document.addEventListener("dragstart", e => {
   const c = e.target.closest && e.target.closest("[data-drag]");
-  if (c) e.dataTransfer.setData("text/plain", c.dataset.drag);
+  if (c) return e.dataTransfer.setData("text/plain", c.dataset.drag);
+  const g = e.target.closest && e.target.closest("[data-dgoal]");
+  if (g) e.dataTransfer.setData("text/plain", "goal:" + g.dataset.dgoal);
 });
 document.addEventListener("dragover", e => { if (e.target.closest && e.target.closest("[data-col],[data-day],[data-goal]")) e.preventDefault(); });
 document.addEventListener("drop", e => {
   const c = e.target.closest && e.target.closest("[data-col],[data-day],[data-goal]"); if (!c) return;
   e.preventDefault();
-  const t = S.tasks.find(a => a.id === e.dataTransfer.getData("text/plain")), p = proj();
+  const data = e.dataTransfer.getData("text/plain");
+  if (data.startsWith("goal:")) return c.dataset.goal === undefined ? undefined : moveGoal(data.slice(5), c, e.clientY);
+  const t = S.tasks.find(a => a.id === data), p = proj();
   if (!t) return;
-  if (c.dataset.goal !== undefined) {
-    if (!p || t.parent_id) return;
-    if (t.project_id !== p.id) return toast("This task is only linked here. Change its label in its main project.");
-    const section = c.dataset.goal === "Unlabelled" ? "" : c.dataset.goal;
-    if (listLabelOf(t, p) === c.dataset.goal) return;
-    return patch(t.id, { section }).then(ok => ok && toast("Moved to " + c.dataset.goal));
-  }
+  if (c.dataset.goal !== undefined) return moveTask(t, p, c.dataset.goal, e.target.closest(".row[data-drag]"), e.clientY);
   if (c.dataset.day) {                      // calendar: move due date (and start date by the same amount)
     const n = t.due_date ? dd(t.due_date, c.dataset.day) : 0;
     return patch(t.id, { due_date: c.dataset.day, ...(t.start_date ? { start_date: addD(t.start_date, n) } : {}) });
@@ -2010,6 +2013,7 @@ document.addEventListener("drop", e => {
   if (!p) return;
   const target = c.dataset.col;
   if (!BOARD_STATUSES.includes(target)) return;
+  if (target === "Doing" && t.assignee_id !== S.me.id) return toast("Only the assignee can mark this task as in progress.");
   if (target === "Done" && !t.done) {
     if (!canDone(t)) return toast("Only the assignee or creator can move this task to Done.");
     const pending = depsOf(t).filter(x => !x.done); if (pending.length) return toast("Blocked: finish " + pending.map(x => '"' + x.title + '"').join(", ") + " first.");
@@ -2017,6 +2021,41 @@ document.addEventListener("drop", e => {
   const pos = Math.max(0, ...S.tasks.filter(x => x.project_id === p.id).map(x => x.position || 0)) + 1;
   patch(t.id, { board_status: target, done: target === "Done", position: pos });
 });
+
+const isAfter = (el, y) => { const r = el.getBoundingClientRect(); return y > r.top + r.height / 2; };
+async function moveTask(t, p, goal, over, y) {
+  if (!p || t.parent_id) return;
+  const changesGoal = listLabelOf(t, p) !== goal;
+  if (changesGoal && t.project_id !== p.id) return toast("This task is only linked here. Change its Goal / Deliverable in its main project.");
+  if (over && over.dataset.drag === t.id) return;
+  if (!over && !changesGoal) return;
+  const L = S.tasks.filter(x => x.id !== t.id && !x.parent_id && inP(x, p.id) && listLabelOf(x, p) === goal);
+  let at = over ? L.findIndex(x => x.id === over.dataset.drag) : L.length;
+  if (at < 0) at = L.length; else if (over && isAfter(over, y)) at++;
+  const prev = L[at - 1], next = L[at], pv = prev ? prev.position || 0 : null, nv = next ? next.position || 0 : null;
+  let changes = [];
+  if (prev && next && nv - pv > 1e-6) changes = [[t, (pv + nv) / 2]];
+  else if (!prev && next) changes = [[t, nv - 1]];
+  else if (prev && !next) changes = [[t, pv + 1]];
+  else if (prev && next) changes = [...L.slice(0, at), t, ...L.slice(at)].map((x, i) => [x, i + 1]).filter(([x, n]) => x === t || x.position !== n);   // equal positions: renumber this goal
+  else changes = [[t, t.position || 0]];
+  const results = await Promise.all(changes.map(([x, position]) => {
+    const f = { position, ...(x === t && changesGoal ? { section: goal === "Unlabelled" ? "" : goal } : {}) };
+    Object.assign(x, f); return sb.from("tasks").update(f).eq("id", x.id).select("id");
+  }));
+  const bad = results.find(r => r.error || !r.data.length);
+  if (bad) { await load(); return toast("Could not save the new order: " + (bad.error ? bad.error.message : "permission denied.")); }
+  S.tasks.sort((a, b) => (a.position || 0) - (b.position || 0) || String(a.created_at).localeCompare(String(b.created_at)));
+  render();
+}
+async function moveGoal(name, target, y) {
+  const p = proj(), to = target.dataset.goal; if (!p || to === name) return;
+  const old = p.sections, L = projectLabels(p).filter(x => x !== "Unlabelled" && x !== name);
+  let at = L.indexOf(to); if (at < 0) at = L.length; else if (isAfter(target.querySelector("summary"), y)) at++;
+  L.splice(at, 0, name); p.sections = L; render();
+  const r = await sb.from("projects").update({ sections: L }).eq("id", p.id).select("id");
+  if (r.error || !r.data.length) { p.sections = old; render(); toast("Could not save the new order: " + (r.error ? r.error.message : "permission denied.")); }
+}
 
 document.addEventListener("toggle", e => {        // remember which team member lists are open across re-renders
   const d = e.target;
