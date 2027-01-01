@@ -213,6 +213,8 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 .tlw .bar.sum{top:12px;height:10px;border-radius:3px;background:var(--mu);padding:0}
 #dlg .task-create .more summary{background:#0d8e7d;color:#fff;padding:9px 12px;border-radius:7px}
 .gopts{display:flex;flex-wrap:wrap;gap:4px 14px;max-height:140px;overflow:auto}.gopts label{display:flex;gap:6px;align-items:center}.gopts input{width:auto}.project-label.over{outline:2px dashed var(--ac)}
+.ph-end{margin-left:auto;display:flex;gap:6px;align-items:center}.kebab{position:relative}.kebab summary{list-style:none;font-weight:700;padding:7px 12px}.kebab summary::-webkit-details-marker{display:none}
+.kebab>div{position:absolute;right:0;top:calc(100% + 4px);z-index:30;min-width:200px;display:grid;padding:4px;background:var(--sf);border:1px solid var(--ln);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18)}.kebab>div .btn{border:0;text-align:left;padding:8px 10px}
 </style></head>
 <body>
 <section id="auth" class="hide">
@@ -1511,7 +1513,7 @@ function openP(id) {
   $("#panel").innerHTML = `
   ${crumbsHtml(t)}<div class="ph"><button class="btn ${t.done ? "p" : ""}" id="cmp"${lock(t)}>✓ ${t.done ? "Completed" : "Mark complete"}</button>
     ${!t.done && t.assignee_id === S.me.id ? `<button class="btn" id="startTask" type="button">${t.board_status === "Doing" ? "In progress ✓ (undo)" : "▶ Start task"}</button>` : ""}
-    <span><button class="btn" id="gcal">Add to Google Calendar</button> <button class="btn" id="expOne">Export</button> <button class="btn" id="dup">Duplicate</button> ${mine ? '<button class="btn d" id="del">Delete</button>' : ""} <button class="btn" data-close>Close</button></span></div>
+    <span class="ph-end"><details class="kebab"><summary class="btn" aria-label="More actions" title="More actions">⋮</summary><div><button class="btn" id="gcal">Add to Google Calendar</button><button class="btn" id="expOne">Export</button><button class="btn" id="dup">Duplicate</button>${mine ? '<button class="btn d" id="del">Delete</button>' : ""}</div></details><button class="btn" data-close>Close</button></span></div>
   <div class="statusline">${t.status === "draft" ? '<span class="draft">Draft · only you can see it. Assign it to someone to create it.</span>' : '<span class="draft">Created</span>'}</div>
   <input class="pt" data-f="title" value="${esc(t.title)}" aria-label="Task name" ${mine ? "" : "disabled title=\"Only the task creator can rename this task\""}>
   <div class="fr2" style="margin:8px 0"><div class="fc"><span>Assignee</span><div style="display:flex;gap:6px;align-items:center">${combo("assigneeChoice", t.assignee_id)}<button class="btn" id="assignTask" type="button">Assign</button></div></div><div class="fc"><span>Add collaborator</span><div id="collabs" class="pjchk due">Loading…</div></div></div>
@@ -1553,6 +1555,7 @@ async function setParent(pid) {                 // main task <-> subtask (one le
   if (r.error || !r.data.length) { toast("Could not move the task: " + (r.error ? r.error.message : "permission denied.")); return openP(t.id); }
   await load(); openP(t.id); toast(par ? "Saved ✓ Now a subtask of " + par.title : "Saved ✓ Now a main task");
 }
+document.addEventListener("click", e => { document.querySelectorAll(".kebab[open]").forEach(d => { if (!d.contains(e.target) || e.target.closest(".kebab>div button")) d.open = false; }); });
 function closeP() { $("#panel").className = ""; S.open = null; }
 
 /* ---------- events ---------- */
