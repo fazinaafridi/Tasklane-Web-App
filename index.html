@@ -99,14 +99,20 @@ h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:bo
 #feed{max-height:340px;overflow:auto}
 .inbox-notifications{background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;margin-bottom:12px}
 .inbox-notifications-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px}
-.inbox-notifications-head h4{margin:0;color:var(--tx)}
-.inbox-notifications-list{max-height:min(58vh,620px);overflow:auto;padding-right:3px;overscroll-behavior:contain}
-.inbox-notifications-list .row{margin-bottom:6px}
-.inbox-reminders{margin:0 0 12px}
-.inbox-reminders>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;padding:10px 12px;border:1px solid var(--ln);border-radius:9px;background:var(--sf);font-weight:600}
-.inbox-reminders>summary::-webkit-details-marker{display:none}
-.inbox-reminders[open]>summary{border-radius:9px 9px 0 0}
-.inbox-reminders-body{padding:8px;border:1px solid var(--ln);border-top:0;border-radius:0 0 9px 9px;background:var(--sf)}
+.inbox-notifications-head h4{margin:0;color:var(--tx);font-size:17px;font-weight:750;letter-spacing:-.02em}
+.inbox-notifications-list{height:224px;max-height:224px;overflow-y:auto;overflow-x:hidden;padding:2px 5px 2px 0;overscroll-behavior:contain;scrollbar-gutter:stable}
+.inbox-notifications-list .row{height:48px;min-height:48px;box-sizing:border-box;margin-bottom:6px;overflow:hidden}
+.inbox-notifications-list .row .ti{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inbox-notifications-list .row .due{white-space:nowrap;flex:none}
+.inbox-reminders{margin:0 0 12px;background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:10px 12px}
+.inbox-reminders-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px}
+.inbox-reminders-head h4{margin:0;color:var(--tx);font-size:17px;font-weight:750;letter-spacing:-.02em}
+.inbox-reminders-list{height:224px;max-height:224px;overflow-y:auto;overflow-x:hidden;padding:2px 5px 2px 0;overscroll-behavior:contain;scrollbar-gutter:stable}
+.inbox-reminder-row{display:flex;align-items:center;gap:10px;height:48px;min-height:48px;box-sizing:border-box;padding:8px 12px;overflow:hidden;background:var(--sf);border:1px solid var(--ln);border-radius:8px;margin-bottom:6px;cursor:pointer}
+.inbox-reminder-row:hover{border-color:var(--ac)}
+.inbox-reminder-row .ti{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inbox-reminder-row .due{white-space:nowrap;flex:none}
+.inbox-reminder-kind{font-size:11px;font-weight:700;white-space:nowrap;padding:3px 7px;border-radius:5px;background:var(--bg);color:var(--mu)}
 .unread{font-weight:600}
 #welcome{position:fixed;inset:0;background:var(--bg);z-index:60;display:grid;place-items:center}#welcome .wc{width:min(360px,90%);background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:24px;display:grid;gap:10px}#welcome h1{margin:0;color:var(--ac)}
 .dd{position:absolute;left:0;right:0;bottom:100%;margin:0 0 4px;padding:4px;list-style:none;background:var(--sf);border:1px solid var(--ln);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);z-index:10}
@@ -304,7 +310,7 @@ const listLabelOf = (t, p) => {
 
 const proj = () => S.projects.find(p => p.id === S.scope);
 const inP = (t, pid) => pid === "*" || t.project_id === pid || !!(S.tp && S.tp[t.id] && S.tp[t.id].has(pid));      // a task can live in many projects
-const canDone = t => !!S.me && (t.assignee_id === S.me.id || t.created_by === S.me.id);              // only assignee or creator may complete
+const canDone = t => !!S.me && (isSuperAdmin() || t.assignee_id === S.me.id || t.created_by === S.me.id);              // only assignee or creator may complete
 const lock = t => canDone(t) ? "" : ' disabled title="Only the assignee or the creator can complete this task"';
 const depsOf = t => [...((S.td && S.td[t.id]) || [])].map(id => S.tasks.find(x => x.id === id)).filter(Boolean);
 const dependsOn = (id, target, seen = new Set()) => { if (id === target) return true; if (seen.has(id)) return false; seen.add(id); return [...((S.td && S.td[id]) || [])].some(d => dependsOn(d, target, seen)); };
@@ -820,7 +826,11 @@ const taskDelayDays = t => {
 const projectMemberIds = (p, L) => [...new Set([p.created_by, ...((S.teams.find(t => t.id === p.team_id)?.team_members || []).map(m => m.user_id)), ...L.map(t => t.assignee_id)].filter(Boolean))];
 const dependentsOf = t => { const seen=new Set(); const walk=id=>S.tasks.filter(x=>!x.done && depsOf(x).some(d=>d.id===id)).forEach(x=>{if(!seen.has(x.id)){seen.add(x.id);walk(x.id);}}); walk(t.id); return [...seen].map(id=>S.tasks.find(x=>x.id===id)).filter(Boolean); };
 const projectDelayDays = (p,L) => { if(!p?.end_date) return 0; const top=L.filter(t=>!t.parent_id), open=top.filter(t=>!t.done); if(open.length){const latest=open.map(t=>t.due_date).filter(Boolean).sort().slice(-1)[0];const forecast=latest&&latest>today()?latest:today();return Math.max(0,daysBetween(p.end_date,forecast));} const completed=top.filter(t=>t.done).map(t=>String(t.completed_at||t.updated_at||t.created_at||"").slice(0,10)).filter(Boolean).sort().slice(-1)[0]; return completed?Math.max(0,daysBetween(p.end_date,completed)):0; };
-const isSuperAdmin = () => { const a = S.me?.app_metadata || {}, u = S.me?.user_metadata || {}; return [a.role,a.user_role,u.role,u.user_role].some(x => /^(super.?admin|admin)$/i.test(String(x || ''))); };
+const isSuperAdmin = () => {
+  const email = String(S.me?.email || "").trim().toLowerCase();
+  const a = S.me?.app_metadata || {}, u = S.me?.user_metadata || {};
+  return email === "fazeena.sehar@hhs.edu.pk" || [a.role,a.user_role,u.role,u.user_role].some(x => /^(super.?admin|admin)$/i.test(String(x || "")));
+};
 const projCollabIds = p => [...((S.pc && p && S.pc[p.id]) || [])];
 const isProjCollab = p => !!p && projCollabIds(p).includes(S.me?.id);
 const canManageReportProject = p => !!p && (p.created_by === S.me?.id || isProjCollab(p) || isSuperAdmin());
@@ -838,8 +848,8 @@ const myCtx = id => {                           // the projects and teams a pers
   S.projects.forEach(p => { if (p.team_id && tm.has(p.team_id)) pr.add(p.id); });
   return (S.ctx[id] = { pr, tm });
 };
-const inAnyGroup = () => { const c = myCtx(S.me.id); return c.pr.size > 0 || c.tm.size > 0; };
-const canSeePerson = id => { if (id === S.me.id) return true; const a = myCtx(S.me.id), b = myCtx(id); return [...a.pr].some(x => b.pr.has(x)) || [...a.tm].some(x => b.tm.has(x)); };
+const inAnyGroup = () => { if (isSuperAdmin()) return true; const c = myCtx(S.me.id); return c.pr.size > 0 || c.tm.size > 0; };
+const canSeePerson = id => { if (isSuperAdmin() || id === S.me.id) return true; const a = myCtx(S.me.id), b = myCtx(id); return [...a.pr].some(x => b.pr.has(x)) || [...a.tm].some(x => b.tm.has(x)); };
 const peopleCards = () => {
   const q = (S.pq || "").trim().toLowerCase();
   const P = S.users.filter(u => canSeePerson(u.id)).filter(u => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)).map(u => ({ u, s: personStats(u.id) })).sort((a, b) => b.s.r - a.s.r || b.s.open - a.s.open || a.u.name.localeCompare(b.u.name));
@@ -1086,13 +1096,13 @@ const dueSoon = () => {
 const urgent = () => dueSoon().filter(r => r.k <= 2).length;
 const inbox = () => {
   const R = dueSoon();
-  const groups = [["Overdue", 0], ["Due today", 1], ["Due tomorrow", 2], ["Due in the next 7 days", 3]].map(([name, k]) => {
-    const L = R.filter(r => r.k === k); if (!L.length) return "";
-    return `<details class="project-label" data-rg="${k}" ${S.remOpen.has(String(k)) ? "open" : ""} style="margin:4px 0;border-left:4px solid var(${L[0].c})"><summary><span>${name}</span><b>${L.length}</b></summary><div class="project-label-body">${L.map(r => `<div class="row" data-open="${r.t.id}"><span class="ti">${esc(r.t.title)}</span><span class="due ${k === 0 ? "od" : ""}">${r.label}</span></div>`).join("")}</div></details>`;
-  }).join("");
   const unread = S.notifs.filter(n => !n.read).length;
+  const reminderRows = R.length ? R.map(r => {
+    const kind = ["Overdue", "Due today", "Due tomorrow", "Due soon"][r.k];
+    return `<div class="inbox-reminder-row" data-open="${r.t.id}"><span class="inbox-reminder-kind" style="color:var(${r.c})">${kind}</span><span class="ti">${esc(r.t.title)}</span><span class="due ${r.k === 0 ? "od" : ""}">${esc(r.label)}</span></div>`;
+  }).join("") : '<div class="empty">No upcoming reminders.</div>';
   return `<section class="inbox-notifications"><div class="inbox-notifications-head"><h4>Notifications</h4><span class="due">${unread} unread · ${S.notifs.length} total</span></div><div class="inbox-notifications-list">${inboxN()}</div></section>` +
-    (groups ? `<details class="inbox-reminders"><summary><span>Reminders</span><span class="due">${R.length} task${R.length === 1 ? "" : "s"} · Expand</span></summary><div class="inbox-reminders-body">${groups}</div></details>` : `<div class="due">No upcoming reminders.</div>`);
+    `<section class="inbox-reminders"><div class="inbox-reminders-head"><h4>Reminders</h4><span class="due">${R.length} task${R.length === 1 ? "" : "s"}</span></div><div class="inbox-reminders-list">${reminderRows}</div></section>`;
 };
 function teamPickerHtml(key, selected) {
   const values = (selected || []).map(v => String(v));
@@ -1120,7 +1130,7 @@ function updateTeamPicker(w, values) {
 }
 const teamCard = (t, p) => {
   const base = (t.team_members || []).map(m => m.user_id), extra = p ? S.tasks.filter(x => inP(x, p.id) && x.assignee_id).map(x => x.assignee_id) : [];
-  const ids = [...new Set([...base, ...extra])].filter(id => U(id)), own = !!t.id && t.created_by === S.me.id, rest = S.users.filter(u => !ids.includes(u.id));
+  const ids = [...new Set([...base, ...extra])].filter(id => U(id)), own = !!t.id && (t.created_by === S.me.id || isSuperAdmin()), rest = S.users.filter(u => !ids.includes(u.id));
   const open = id => S.tasks.filter(x => !x.done && x.assignee_id === id && (!p || inP(x, p.id))).length;
   const tKey = t.id || "p:" + p.id, isOpen = S.openTeams.has(tKey);
   return `<div class="pnl"><h3>${esc(t.name)}${own ? ` <button class="btn" data-renteam="${t.id}" style="font-size:13px;padding:2px 8px">Rename</button> <button class="btn d" data-delteam="${t.id}" style="font-size:13px;padding:2px 8px">Delete</button>` : ""}</h3>
@@ -1130,7 +1140,7 @@ const teamCard = (t, p) => {
 };
 async function setProjCollab(el) {               // owner adds or removes a project collaborator
   const [pid, uid] = el.dataset.pcol.split("|"), pj = S.projects.find(x => x.id === pid);
-  if (!pj || pj.created_by !== S.me.id) { toast("Only the project owner can change collaborators."); el.checked = !el.checked; return; }
+  if (!pj || (pj.created_by !== S.me.id && !isSuperAdmin())) { toast("Only the project owner can change collaborators."); el.checked = !el.checked; return; }
   const r = el.checked ? await sb.from("project_collaborators").insert({ project_id: pid, user_id: uid }) : await sb.from("project_collaborators").delete().eq("project_id", pid).eq("user_id", uid);
   if (r.error) { toast(r.error.message); el.checked = !el.checked; return; }
   S.pc = S.pc || {}; const set = (S.pc[pid] = S.pc[pid] || new Set()); el.checked ? set.add(uid) : set.delete(uid);
@@ -1139,7 +1149,7 @@ async function setProjCollab(el) {               // owner adds or removes a proj
 }
 async function setProjSetting(k, v) {                 // owner changes the visibility or the team of an existing project
   const pj = proj(); if (!pj) return;
-  if (pj.created_by !== S.me.id) { toast("Only the project owner can change this."); return render(); }
+  if (pj.created_by !== S.me.id && !isSuperAdmin()) { toast("Only the project owner can change this."); return render(); }
   if (k === "visibility" && v === "private" && pj.visibility === "public" && !confirm("Make this project private? People who are not in its team, not assigned a task and not a collaborator will no longer see it.")) return render();
   if (k === "start_date" || k === "end_date") {
     const sd = k === "start_date" ? v : pj.start_date, ed = k === "end_date" ? v : pj.end_date;
@@ -1151,16 +1161,16 @@ async function setProjSetting(k, v) {                 // owner changes the visib
 }
 const teamTab = p => {
   const tm = S.teams.find(t => t.id === p.team_id) || { name: "Project team (people assigned tasks)", team_members: [], created_by: null }, vis = p.visibility === "public" ? "Public" : "Private";
-  const owner = p.created_by === S.me.id
+  const owner = p.created_by === S.me.id || isSuperAdmin()
     ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px"><span class="due">Project owner</span><div style="min-width:230px"><select id="ownProjSel" aria-label="New project owner">${S.users.map(u => `<option value="${u.id}" ${u.id === p.created_by ? "selected" : ""}>${esc(u.name)}${u.id === p.created_by ? " (current owner)" : ""}</option>`).join("")}</select></div><button class="btn" id="ownProjGo" data-pid="${p.id}" type="button">Transfer ownership</button></div>`
     : `<div class="due" style="margin-bottom:10px">Project owner: ${esc((U(p.created_by) || {}).name || "Unknown")}</div>`;
-  const settings = p.created_by === S.me.id ? `<div class="fr2" style="margin:0 0 12px"><div class="fc"><span>Project visibility</span><select data-pset="visibility" aria-label="Project visibility"><option value="public" ${p.visibility === "public" ? "selected" : ""}>Public: everyone in Tasklane</option><option value="private" ${p.visibility !== "public" ? "selected" : ""}>Private: specific teams and project members</option></select></div><div class="fc"><span>Project team</span><select data-pset="team_id" aria-label="Project team"><option value="">No team: show the people assigned tasks</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === p.team_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></div>
+  const settings = (p.created_by === S.me.id || isSuperAdmin()) ? `<div class="fr2" style="margin:0 0 12px"><div class="fc"><span>Project visibility</span><select data-pset="visibility" aria-label="Project visibility"><option value="public" ${p.visibility === "public" ? "selected" : ""}>Public: everyone in Tasklane</option><option value="private" ${p.visibility !== "public" ? "selected" : ""}>Private: specific teams and project members</option></select></div><div class="fc"><span>Project team</span><select data-pset="team_id" aria-label="Project team"><option value="">No team: show the people assigned tasks</option>${S.teams.map(x => `<option value="${x.id}" ${x.id === p.team_id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></div>
     <div class="fr2" style="margin:0 0 12px"><div class="fc"><span>Start date</span><input type="date" data-pset="start_date" value="${esc(p.start_date || "")}" aria-label="Project start date"></div><div class="fc"><span>End date</span><input type="date" data-pset="end_date" value="${esc(p.end_date || "")}" aria-label="Project end date"></div></div>
     <div class="fc" style="margin:0 0 12px"><span>Project collaborators</span><div class="pjchk" id="pcolBox">${S.users.filter(u => u.id !== p.created_by).map(u => `<label><input type="checkbox" data-pcol="${p.id}|${u.id}" ${projCollabIds(p).includes(u.id) ? "checked" : ""}>${esc(u.name)}</label>`).join("") || '<span class="due">No other people yet.</span>'}</div><div class="due" id="pcolNames">${projCollabIds(p).map(id => esc((U(id) || {}).name || "Unknown")).join(", ") || "No collaborators yet."} Collaborators can see this project and its report analysis.</div></div>` : `<div class="due" style="margin-bottom:10px">Project collaborators: ${projCollabIds(p).map(id => esc((U(id) || {}).name || "Unknown")).join(", ") || "none"}</div>`;
   return owner + settings + `<div class="due" style="margin-bottom:10px">Visibility: ${vis}${p.start_date || p.end_date ? " · " + (p.start_date ? fd(p.start_date) : "?") + " to " + (p.end_date ? fd(p.end_date) : "?") : ""}. The team is everyone in the project team plus everyone assigned a task in this project.</div><div class="two" style="margin-top:0">${teamCard(tm, p)}</div>`;
 };
 const teamsView = () => {
-  const memberOf = t => t.created_by === S.me.id || (t.team_members || []).some(m => m.user_id === S.me.id);
+  const memberOf = t => isSuperAdmin() || t.created_by === S.me.id || (t.team_members || []).some(m => m.user_id === S.me.id);
   const associated = S.projects.filter(p => {
     if (!p.team_id) return false;
     const team = S.teams.find(t => t.id === p.team_id);
@@ -1247,7 +1257,7 @@ async function upload(f) {
 async function loadSide() {
   const id = S.open, [sh, co, at] = await Promise.all([sb.from("task_shares").select("user_id").eq("task_id", id), sb.from("task_collaborators").select("user_id").eq("task_id", id), sb.from("attachments").select("*").eq("task_id", id).order("created_at")]);
   if (S.open !== id) return;
-  const ids = (sh.data || []).map(x => x.user_id), cids = (co.data || []).map(x => x.user_id), t = S.tasks.find(a => a.id === id), own = t.created_by === S.me.id;
+  const ids = (sh.data || []).map(x => x.user_id), cids = (co.data || []).map(x => x.user_id), t = S.tasks.find(a => a.id === id), own = (t.created_by === S.me.id || isSuperAdmin());
   if (co.error && !/does not exist|schema cache/i.test(co.error.message || "")) toast("Could not load collaborators: " + co.error.message);
   if ($("#collabs")) {
     $("#collabs").innerHTML = S.users.filter(u => u.id !== t.created_by).map(u => `<label style="display:block"><input type="checkbox" data-collab="${u.id}" ${cids.includes(u.id) ? "checked" : ""}> ${esc(u.name)} · ${esc(u.email)}</label>`).join("") || "No other registered members yet.";
@@ -1467,7 +1477,7 @@ function render() {
     '<input id="pq" type="search" placeholder="Search projects" aria-label="Search projects" autocomplete="off" value="' + esc(S.projQ || "") + '"><div id="pjlist">' + projList() + "</div>" +
     "";
   $("#title").textContent = mine ? "My tasks" : S.scope === "inbox" ? "Inbox" : S.scope === "teams" ? "Teams" : S.scope === "portfolio" ? "Portfolio" : S.scope === "indep" ? "Independent tasks" : S.scope === "people" ? "People & progress" : S.scope === "reports" ? "Reports & analytics" : p ? p.name : "";
-  $("#tabs").innerHTML = (mine || p) ? (mine ? [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["files", "Files"]] : [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["time", "Timeline"], ["dash", "Dashboard"], ["team", "Team"], ["files", "Files"]]).map(([k, l]) => `<button class="${curView() === k ? "on" : ""}" data-view="${k}">${l}</button>`).join("") + '<button class="btn" id="expBtn" style="margin:4px 8px 4px auto">Export</button>' + (p && p.created_by === S.me.id ? '<button class="btn" id="renP" style="margin:4px 0">Rename project</button><button class="btn d" id="delP" style="margin:4px 0">Delete project</button>' : "") : "";
+  $("#tabs").innerHTML = (mine || p) ? (mine ? [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["files", "Files"]] : [["list", "List"], ["board", "Board"], ["cal", "Calendar"], ["time", "Timeline"], ["dash", "Dashboard"], ["team", "Team"], ["files", "Files"]]).map(([k, l]) => `<button class="${curView() === k ? "on" : ""}" data-view="${k}">${l}</button>`).join("") + '<button class="btn" id="expBtn" style="margin:4px 8px 4px auto">Export</button>' + (p && (p.created_by === S.me.id || isSuperAdmin()) ? '<button class="btn" id="renP" style="margin:4px 0">Rename project</button><button class="btn d" id="delP" style="margin:4px 0">Delete project</button>' : "") : "";
   const q = S.q.toLowerCase();
   const all = S.tasks.filter(t => !t.parent_id && t.title.toLowerCase().includes(q));
   let h;
@@ -1525,7 +1535,7 @@ function openP(id) {
   S.open = id;
   S.pendingMentions = new Set();
   const p = S.projects.find(x => x.id === t.project_id);
-  const mine = t.created_by === S.me.id;
+  const mine = t.created_by === S.me.id || isSuperAdmin();
   const deps = S.tasks.filter(x => x.id !== t.id && ((S.td && S.td[t.id] && S.td[t.id].has(x.id)) || (t.parent_id ? !!x.parent_id && (x.parent_id === t.parent_id || (!!t.project_id && x.project_id === t.project_id)) : !x.parent_id && x.project_id === t.project_id)));   // same-project tasks plus anything already chosen
   $("#panel").innerHTML = `
   ${crumbsHtml(t)}<div class="ph"><button class="btn ${t.done ? "p" : ""}" id="cmp"${lock(t)}>✓ ${t.done ? "Completed" : "Mark complete"}</button>
@@ -1660,7 +1670,7 @@ document.addEventListener("click", async e => {
   }
   if (g("#delP")) {
     const pj = proj(); if (!pj) return;
-    if (pj.created_by !== S.me.id) return toast("Only the project creator can delete this project.");
+    if (pj.created_by !== S.me.id && !isSuperAdmin()) return toast("Only the project creator can delete this project.");
     const inProj = S.tasks.filter(t => inP(t, pj.id)), keep = inProj.filter(t => !t.parent_id && [...((S.tp && S.tp[t.id]) || [])].some(id => id !== pj.id));
     const gone = inProj.filter(t => !keep.includes(t) && !(t.parent_id && keep.some(k => k.id === t.parent_id))), nTop = gone.filter(t => !t.parent_id).length;
     if (!confirm(`Delete the project "${pj.name}" together with ALL its tasks?\\n\\n${nTop} task(s) and ${gone.length - nTop} subtask(s) will be permanently deleted${keep.length ? ", and " + keep.length + " task(s) that also belong to other projects will be kept" : ""}.\\n\\nThis cannot be undone. Press Cancel to keep the project.`)) return;
@@ -1674,7 +1684,7 @@ document.addEventListener("click", async e => {
   }
   if (g("#renP")) {
     const p = proj(); if (!p) return;
-    if (p.created_by !== S.me.id) return toast("Only the project creator can rename this project.");
+    if (p.created_by !== S.me.id && !isSuperAdmin()) return toast("Only the project creator can rename this project.");
     const name = (prompt("Project name", p.name) || "").trim(); if (!name || name === p.name) return;
     if (S.projects.some(x => x.id !== p.id && x.name.toLowerCase() === name.toLowerCase())) return toast("A project with that name already exists. Please choose a unique name.");
     const r = await sb.from("projects").update({ name: name.slice(0, 80) }).eq("id", p.id);
@@ -1689,7 +1699,7 @@ document.addEventListener("click", async e => {
   }
   if ((x = g("[data-delteam]"))) {
     const t = S.teams.find(a => a.id === x.dataset.delteam); if (!t) return;
-    if (t.created_by !== S.me.id) return toast("Only the team creator can delete this team.");
+    if (t.created_by !== S.me.id && !isSuperAdmin()) return toast("Only the team creator can delete this team.");
     if (!confirm(`Delete team "${t.name}"? Tasks using this team may need a different team selected.`)) return;
     const r = await sb.from("teams").delete().eq("id", t.id);
     if (r.error) return toast(r.error.message);
@@ -1892,7 +1902,7 @@ document.addEventListener("click", async e => {
   if (g("#cmp")) { const t = S.tasks.find(a => a.id === S.open); await toggleDone(t); return openP(t.id); }
   if (g("#del")) {
     const current = S.tasks.find(t => t.id === S.open);
-    if (!current || current.created_by !== S.me.id) return toast("Only the task creator can delete this task.");
+    if (!current || (current.created_by !== S.me.id && !isSuperAdmin())) return toast("Only the task creator can delete this task.");
     if (!confirm("Delete this task and its subtasks?")) return;
     const id = S.open; closeP();
     const r = await sb.from("tasks").delete().eq("id", id);
@@ -1923,7 +1933,7 @@ document.addEventListener("change", e => {
   if (el.dataset.tmem || el.dataset.share || el.dataset.collab || el.id === "fi" || el.dataset.tproj || el.dataset.tdep) return sideChange(el);
   if (!f || !S.open) return;
   let v = el.value;
-  if (f === "title" && S.tasks.find(t => t.id === S.open)?.created_by !== S.me.id) { toast("Only the task creator can rename this task."); openP(S.open); return; }
+  if (f === "title" && S.tasks.find(t => t.id === S.open)?.created_by !== S.me.id && !isSuperAdmin()) { toast("Only the task creator can rename this task."); openP(S.open); return; }
   if (f === "title" && !v.trim()) { toast("A task needs a name."); el.value = S.tasks.find(t => t.id === S.open).title; return; }
   if (["assignee_id", "start_date", "due_date", "priority", "team_id", "dep_id"].includes(f) && v === "") v = null;
   if (["points", "early_bonus", "late_penalty"].includes(f)) v = v === "" ? null : +v;
@@ -2033,7 +2043,7 @@ document.addEventListener("drop", e => {
   if (!p) return;
   const target = c.dataset.col;
   if (!BOARD_STATUSES.includes(target)) return;
-  if (target === "Doing" && t.assignee_id !== S.me.id) return toast("Only the assignee can mark this task as in progress.");
+  if (target === "Doing" && t.assignee_id !== S.me.id && !isSuperAdmin()) return toast("Only the assignee can mark this task as in progress.");
   if (target === "Done" && !t.done) {
     if (!canDone(t)) return toast("Only the assignee or creator can move this task to Done.");
     const pending = depsOf(t).filter(x => !x.done); if (pending.length) return toast("Blocked: finish " + pending.map(x => '"' + x.title + '"').join(", ") + " first.");
