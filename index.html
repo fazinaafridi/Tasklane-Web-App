@@ -97,6 +97,16 @@ header input{margin-left:auto}
 h4{margin:20px 0 6px;font-size:14px;color:var(--mu)}.sa{width:100%;box-sizing:border-box}
 .act{display:flex;gap:10px;margin:9px 0;align-items:flex-start}.act p{margin:2px 0;white-space:pre-wrap}.mn{color:var(--ac);font-weight:600}
 #feed{max-height:340px;overflow:auto}
+.inbox-notifications{background:var(--sf);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.inbox-notifications-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 8px}
+.inbox-notifications-head h4{margin:0;color:var(--tx)}
+.inbox-notifications-list{max-height:min(58vh,620px);overflow:auto;padding-right:3px;overscroll-behavior:contain}
+.inbox-notifications-list .row{margin-bottom:6px}
+.inbox-reminders{margin:0 0 12px}
+.inbox-reminders>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;list-style:none;padding:10px 12px;border:1px solid var(--ln);border-radius:9px;background:var(--sf);font-weight:600}
+.inbox-reminders>summary::-webkit-details-marker{display:none}
+.inbox-reminders[open]>summary{border-radius:9px 9px 0 0}
+.inbox-reminders-body{padding:8px;border:1px solid var(--ln);border-top:0;border-radius:0 0 9px 9px;background:var(--sf)}
 .unread{font-weight:600}
 #welcome{position:fixed;inset:0;background:var(--bg);z-index:60;display:grid;place-items:center}#welcome .wc{width:min(360px,90%);background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:24px;display:grid;gap:10px}#welcome h1{margin:0;color:var(--ac)}
 .dd{position:absolute;left:0;right:0;bottom:100%;margin:0 0 4px;padding:4px;list-style:none;background:var(--sf);border:1px solid var(--ln);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.15);z-index:10}
@@ -251,7 +261,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const S = { me: null, users: [], projects: [], tasks: [], scope: null, q: "", open: null, view: "list", m: new Date(), notifs: [], teams: [], att: [], openTeams: new Set(), newCollaborators: new Set(), pendingMentions: new Set(), report: null, flt: {}, rtype: "project", tlf: { proj: [], goal: [], kind: [], who: [], state: [], prio: [], from: "", to: "", rproj: [], rgoal: [], rkind: [], rwho: [], rstate: [], rprio: [], rfrom: "", rto: "" }, tlOpen: new Set(), msOpen: null };
+const S = { me: null, users: [], projects: [], tasks: [], scope: "mine", mineView: "board", remOpen: new Set(), q: "", open: null, view: "list", m: new Date(), notifs: [], teams: [], att: [], openTeams: new Set(), newCollaborators: new Set(), pendingMentions: new Set(), report: null, flt: {}, rtype: "project", tlf: { proj: [], goal: [], kind: [], who: [], state: [], prio: [], from: "", to: "", rproj: [], rgoal: [], rkind: [], rwho: [], rstate: [], rprio: [], rfrom: "", rto: "" }, tlOpen: new Set(), msOpen: null };
 const kindOk = (k, t) => k === "task" ? !t.parent_id : k === "sub" ? !!t.parent_id : true;
 const inPS = (t, pid) => inP(t, pid) || S.tasks.some(x => x.id === t.parent_id && inP(x, pid));
 const pick = (key, label, opts, val = S.flt[key] || "") => `<div class="fc"><span>${label}</span><select data-flt="${key}" aria-label="${label}">${opts.map(([v, l]) => `<option value="${esc(v)}" ${v === val ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></div>`;
@@ -601,6 +611,9 @@ function showAuth() { $("#auth").classList.remove("hide"); $("#app").classList.a
 /* ---------- data ---------- */
 async function start(user) {
   S.me = user;
+  // Every fresh login opens My tasks in Board view; later in-session navigation is unchanged.
+  S.scope = "mine";
+  S.mineView = "board";
   $("#auth").classList.add("hide"); $("#app").classList.remove("hide");
   if (INVITE) showWelcome();
   await load();
@@ -1073,9 +1086,13 @@ const dueSoon = () => {
 const urgent = () => dueSoon().filter(r => r.k <= 2).length;
 const inbox = () => {
   const R = dueSoon();
-  const rem = R.length ? `<h4 style="margin-top:0">Reminders</h4>` + R.map(r => `<div class="row" data-open="${r.t.id}" style="border-left:3px solid var(${r.c})"><span class="ti">${esc(r.t.title)}</span><span class="due ${r.k === 0 ? "od" : ""}">${r.label}</span>${av(r.t.assignee_id)}</div>`).join("") : "";
-  const nt = S.notifs.length ? (R.length ? "<h4>Notifications</h4>" : "") + inboxN() : (R.length ? "" : inboxN());
-  return rem + nt;
+  const groups = [["Overdue", 0], ["Due today", 1], ["Due tomorrow", 2], ["Due in the next 7 days", 3]].map(([name, k]) => {
+    const L = R.filter(r => r.k === k); if (!L.length) return "";
+    return `<details class="project-label" data-rg="${k}" ${S.remOpen.has(String(k)) ? "open" : ""} style="margin:4px 0;border-left:4px solid var(${L[0].c})"><summary><span>${name}</span><b>${L.length}</b></summary><div class="project-label-body">${L.map(r => `<div class="row" data-open="${r.t.id}"><span class="ti">${esc(r.t.title)}</span><span class="due ${k === 0 ? "od" : ""}">${r.label}</span></div>`).join("")}</div></details>`;
+  }).join("");
+  const unread = S.notifs.filter(n => !n.read).length;
+  return `<section class="inbox-notifications"><div class="inbox-notifications-head"><h4>Notifications</h4><span class="due">${unread} unread · ${S.notifs.length} total</span></div><div class="inbox-notifications-list">${inboxN()}</div></section>` +
+    (groups ? `<details class="inbox-reminders"><summary><span>Reminders</span><span class="due">${R.length} task${R.length === 1 ? "" : "s"} · Expand</span></summary><div class="inbox-reminders-body">${groups}</div></details>` : `<div class="due">No upcoming reminders.</div>`);
 };
 function teamPickerHtml(key, selected) {
   const values = (selected || []).map(v => String(v));
@@ -1244,7 +1261,7 @@ async function loadSide() {
 
 
 /* ---------- My tasks views, Files view ---------- */
-const curView = () => S.scope === "mine" && !["list", "board", "cal", "files"].includes(S.view) ? "list" : S.view;
+const curView = () => S.scope === "mine" ? S.mineView : S.view;
 const BUCKETS = ["Overdue", "Today", "Next 7 days", "Later", "No date"];
 const bucketOf = t => { if (!t.due_date) return "No date"; const n = today(); return t.due_date < n ? "Overdue" : t.due_date === n ? "Today" : t.due_date <= addD(n, 7) ? "Next 7 days" : "Later"; };
 const myBoard = L => `<div class="bd">${BUCKETS.map(b => { const g = L.filter(t => !t.done && bucketOf(t) === b);
@@ -1865,11 +1882,11 @@ document.addEventListener("click", async e => {
   if (g("#cmb")) {
     const v = $("#cm").value.trim(); if (!v) return;
     const m = S.users.filter(u => v.toLowerCase().includes("@" + u.name.toLowerCase())).map(u => u.id);
-    const r = await sb.from("comments").insert({ task_id: S.open, body: v, mentions: m });
+    const r = await sb.from("comments").insert({ task_id: S.open, body: v, mentions: m }).select("id").single();
     if (r.error) return toast(r.error.message);
     $("#cm").value = ""; return loadFeed();
   }
-  if ((x = g("[data-view]"))) { S.view = x.dataset.view; if (S.view === "files") S.filesLoaded = false; return render(); }
+  if ((x = g("[data-view]"))) { if (S.scope === "mine") S.mineView = x.dataset.view; else S.view = x.dataset.view; if (x.dataset.view === "files") S.filesLoaded = false; return render(); }
   if ((x = g("[data-sc]"))) { S.scope = x.dataset.sc; S.flt.dproj = S.flt.tag = ""; S.tlf.proj = []; S.tlf.goal = []; closeP(); closeDlg(); return render(); }
   if (g("[data-close]")) return closeP();
   if (g("#cmp")) { const t = S.tasks.find(a => a.id === S.open); await toggleDone(t); return openP(t.id); }
@@ -2063,6 +2080,7 @@ async function moveGoal(name, target, y) {
 document.addEventListener("toggle", e => {        // remember which team member lists are open across re-renders
   const d = e.target;
   if (d.dataset && d.dataset.lg) { d.open ? openLg.add(d.dataset.lg) : openLg.delete(d.dataset.lg); try { localStorage.setItem("tl_open", JSON.stringify([...openLg])); } catch (_) {} }
+  if (d.dataset && d.dataset.rg) { d.open ? S.remOpen.add(d.dataset.rg) : S.remOpen.delete(d.dataset.rg); }
   if (d.dataset && d.dataset.ms) { if (d.open) S.msOpen = d.dataset.ms; else if (S.msOpen === d.dataset.ms) S.msOpen = null; }
   if (d.dataset && d.dataset.tdet) { d.open ? S.openTeams.add(d.dataset.tdet) : S.openTeams.delete(d.dataset.tdet); }
 }, true);
