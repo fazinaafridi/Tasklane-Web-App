@@ -829,7 +829,7 @@ const projectDelayDays = (p,L) => { if(!p?.end_date) return 0; const top=L.filte
 const isSuperAdmin = () => {
   const email = String(S.me?.email || "").trim().toLowerCase();
   const a = S.me?.app_metadata || {}, u = S.me?.user_metadata || {};
-  return email === "fazinaafridi@gmail.com" || [a.role,a.user_role,u.role,u.user_role].some(x => /^(super.?admin|admin)$/i.test(String(x || "")));
+  return email === "admin.tasklane@hhs.edu.pk" || [a.role,a.user_role,u.role,u.user_role].some(x => /^(super.?admin|admin)$/i.test(String(x || "")));
 };
 const projCollabIds = p => [...((S.pc && p && S.pc[p.id]) || [])];
 const isProjCollab = p => !!p && projCollabIds(p).includes(S.me?.id);
